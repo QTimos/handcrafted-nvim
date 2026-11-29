@@ -1,4 +1,5 @@
 local M = {}
+local hl = vim.hl or vim.highlight
 
 function M.setup()
 	vim.g.mapleader = " "
@@ -37,7 +38,7 @@ function M.setup()
 	vim.opt.listchars = { tab = "»-", trail = "·", extends = "›", precedes = "‹" }
 
 	-- Colorscheme settings
-	vim.highlight.priorities.semantic_tokens = 0
+	hl.priorities.semantic_tokens = 0
 end
 
 return M
