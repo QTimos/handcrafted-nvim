@@ -134,3 +134,8 @@ Because every feature is isolated into standalone Lua modules with zero external
 
 * **Keymap Options**: Always construct mapping options via `Helpers.get_keymap_set_opts(desc, extra_opts)` so mappings consistently enable `silent = true`, attach descriptive labels, and merge `extra_opts` (`expr = true`, `noremap = true`, etc.).
 * **Module Loading**: Require modules relative to `lua/` rather than prefixing with `lua.`.
+
+## License
+
+This project is licensed under the MIT License.
+See the [LICENSE](LICENSE) file for details.
