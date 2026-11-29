@@ -20,7 +20,7 @@ local M = {
 }
 
 function M.color_scheme()
-	vim.cmd("M.highlight clear")
+	vim.cmd("highlight clear")
 	vim.cmd("syntax reset")
 	vim.o.termguicolors = true
 	vim.g.colors_name = "midnightnexus"

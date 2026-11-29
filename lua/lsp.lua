@@ -500,6 +500,9 @@ function M.build_servers_table()
 			root_markers = { ".luarc.json", ".luarc.jsonc", ".git" },
 			settings = {
 				Lua = {
+					workspace = {
+						ignoreDir = { "bin" },
+					},
 					diagnostics = {
 						globals = { "vim" },
 					},
