@@ -1,3 +1,4 @@
+local Helpers = require("helpers")
 local FileTree = require("file_tree")
 local M = {
 	PREVIEW_ON = false,
@@ -43,6 +44,9 @@ function M.preview()
 	local filetype = vim.bo[cbuf].filetype
 	if vim.api.nvim_win_is_valid(cwin) then
 		local filename = FileTree.get_fullpath_under_cursor()
+		if Helpers.is_dir(filename) then
+			return
+		end
 		if filename ~= nil and string.sub(filename, -1) ~= '/' and vim.fn.filereadable(filename) and filetype == "netrw" then
 			local buf = vim.api.nvim_create_buf(false, true)
 			local file_type = vim.filetype.match({ filename = filename })
@@ -55,11 +59,27 @@ function M.preview()
 	end
 end
 function M.setup()
+	local file_preview_augroup = vim.api.nvim_create_augroup("FilePreview", { clear = true })
 	vim.api.nvim_create_autocmd("CursorMoved", {
+		group = file_preview_augroup,
 		pattern = "*",
 		callback = function()
 			if M.PREVIEW_ON then
 				M.preview()
+			end
+		end
+	})
+	vim.api.nvim_create_autocmd("BufEnter", {
+		group = file_preview_augroup,
+		pattern = "*",
+		callback = function ()
+			local file_type = vim.bo.filetype
+			if file_type ~= "netrw" then
+				if M.PREVIEW_ON then
+					vim.api.nvim_win_close(M.PREVIEW_WIN, true)
+					M.PREVIEW_WIN = nil
+					M.PREVIEW_ON = false
+				end
 			end
 		end
 	})
