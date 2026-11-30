@@ -1,3 +1,5 @@
+local helpers = require("helpers")
+
 local M = {}
 
 function M.setup()
@@ -32,7 +34,7 @@ function M.setup()
 		group = auto_pairs_augroup,
 		callback = function()
 			local file_type = vim.bo[0].filetype
-			if Helpers.in_list(file_type, { "c", "python", "lua", "vim", "rust", "go" }) then
+			if helpers.in_list(file_type, { "c", "python", "lua", "vim", "rust", "go" }) then
 				vim.opt.colorcolumn = "80"
 			end
 		end

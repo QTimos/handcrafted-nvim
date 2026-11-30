@@ -1,4 +1,5 @@
-local Helpers = require("helpers")
+local helpers = require("helpers")
+
 local M = {
 	hooks = { fetch = nil, allow_loopback_http = false },
 }
@@ -95,29 +96,29 @@ function M.is_universal_ctags(path)
 		return vim.system({ path, "--version" }, { text = true, timeout = 5000 }):wait(6000)
 	end)
 	local is_uc = ok and res ~= nil and res.code == 0
-		and Helpers.contains((res.stdout or "") .. (res.stderr or ""), "Universal Ctags")
+		and helpers.contains((res.stdout or "") .. (res.stderr or ""), "Universal Ctags")
 	universal_cache[path] = is_uc and true or false
 	return universal_cache[path]
 end
 local function ctags_names()
-	return Helpers.is_windows_host() and { "ctags.exe", "uctags.exe" } or { "ctags", "uctags", "universal-ctags" }
+	return helpers.is_windows_host() and { "ctags.exe", "uctags.exe" } or { "ctags", "uctags", "universal-ctags" }
 end
 local function managed_ctags_path()
-	return Helpers.join_path(Helpers.get_bin_dir(), Helpers.is_windows_host() and "ctags.exe" or "ctags")
+	return helpers.join_path(helpers.get_bin_dir(), helpers.is_windows_host() and "ctags.exe" or "ctags")
 end
 local function find_system_ctags()
 	local managed = managed_ctags_path()
-	if Helpers.is_executable_file(managed) and M.is_universal_ctags(managed) then
+	if helpers.is_executable_file(managed) and M.is_universal_ctags(managed) then
 		return managed
 	end
 	local seen = {}
 	local function consider(path)
-		local norm = Helpers.norm_path(path)
+		local norm = helpers.norm_path(path)
 		if seen[norm] then
 			return nil
 		end
 		seen[norm] = true
-		if Helpers.is_executable_file(norm) and M.is_universal_ctags(norm) then
+		if helpers.is_executable_file(norm) and M.is_universal_ctags(norm) then
 			return norm
 		end
 	end
@@ -130,11 +131,11 @@ local function find_system_ctags()
 			end
 		end
 	end
-	local sep = Helpers.path_sep()
-	for _, dir in ipairs(Helpers.split(vim.env.PATH or "", sep)) do
+	local sep = helpers.path_sep()
+	for _, dir in ipairs(helpers.split(vim.env.PATH or "", sep)) do
 		if dir ~= "" then
 			for _, bin_name in ipairs(ctags_names()) do
-				local ok = consider(Helpers.join_path(dir, bin_name))
+				local ok = consider(helpers.join_path(dir, bin_name))
 				if ok then
 					return ok
 				end
@@ -179,27 +180,27 @@ function M.bootstrap_ctags(on_complete)
 	local DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000
 	local EXTRACT_TIMEOUT_MS = 2 * 60 * 1000
 	local MIN_ARCHIVE_BYTES = 100 * 1024
-	local p = Helpers.get_platform()
+	local p = helpers.get_platform()
 	local repos, rank_asset = M.asset_ranker(p)
 	if not repos then
-		vim.notify(tostring(rank_asset) .. "\n" .. Helpers.manual_install_guide("ctags", p), vim.log.levels.ERROR)
+		vim.notify(tostring(rank_asset) .. "\n" .. helpers.manual_install_guide("ctags", p), vim.log.levels.ERROR)
 		finish(nil)
 		return nil
 	end
 	local bin_name = "ctags" .. p.exe
-	local bin_dir = Helpers.get_bin_dir()
-	local stage_dir = Helpers.join_path(bin_dir, "_ctags_stage")
-	local final_bin = Helpers.join_path(bin_dir, bin_name)
-	local new_bin = Helpers.join_path(bin_dir, "ctags.new" .. p.exe)
-	local old_bin = Helpers.join_path(bin_dir, "ctags.old" .. p.exe)
-	Helpers.with_job_progress("Bootstrapping Universal Ctags", function(done)
+	local bin_dir = helpers.get_bin_dir()
+	local stage_dir = helpers.join_path(bin_dir, "_ctags_stage")
+	local final_bin = helpers.join_path(bin_dir, bin_name)
+	local new_bin = helpers.join_path(bin_dir, "ctags.new" .. p.exe)
+	local old_bin = helpers.join_path(bin_dir, "ctags.old" .. p.exe)
+	helpers.with_job_progress("Bootstrapping Universal Ctags", function(done)
 		local function fail(msg)
 			if finished then
 				return
 			end
-			pcall(Helpers.rm_rf, stage_dir)
+			pcall(helpers.rm_rf, stage_dir)
 			pcall(vim.uv.fs_unlink, new_bin)
-			pcall(done, tostring(msg) .. "\n" .. Helpers.manual_install_guide("ctags", p), vim.log.levels.ERROR)
+			pcall(done, tostring(msg) .. "\n" .. helpers.manual_install_guide("ctags", p), vim.log.levels.ERROR)
 			finish(nil)
 		end
 		local function step(fn)
@@ -215,20 +216,20 @@ function M.bootstrap_ctags(on_complete)
 		end
 		local function install(asset)
 			local asset_name = asset.name
-			Helpers.rm_rf(stage_dir)
-			local ok_mk, mk_err = Helpers.mkdir_p(stage_dir)
+			helpers.rm_rf(stage_dir)
+			local ok_mk, mk_err = helpers.mkdir_p(stage_dir)
 			if not ok_mk then
 				fail("Failed to create staging directory: " .. tostring(mk_err))
 				return
 			end
-			local archive_path = Helpers.join_path(stage_dir, asset_name)
-			local extract_dir = Helpers.join_path(stage_dir, "out")
-			local ok_ex, ex_err = Helpers.mkdir_p(extract_dir)
+			local archive_path = helpers.join_path(stage_dir, asset_name)
+			local extract_dir = helpers.join_path(stage_dir, "out")
+			local ok_ex, ex_err = helpers.mkdir_p(extract_dir)
 			if not ok_ex then
 				fail("Failed to create extraction directory: " .. tostring(ex_err))
 				return
 			end
-			Helpers.download_from_url(asset.browser_download_url, {
+			helpers.download_from_url(asset.browser_download_url, {
 				outpath = archive_path,
 				timeout = DOWNLOAD_TIMEOUT_MS,
 				min_size = MIN_ARCHIVE_BYTES,
@@ -238,24 +239,24 @@ function M.bootstrap_ctags(on_complete)
 					fail("Failed to download " .. asset_name .. ": " .. tostring(dl_err))
 					return
 				end
-				Helpers.extract_archive(archive_path, extract_dir, { timeout = EXTRACT_TIMEOUT_MS }, step(function(ext_err)
+				helpers.extract_archive(archive_path, extract_dir, { timeout = EXTRACT_TIMEOUT_MS }, step(function(ext_err)
 					if ext_err then
 						fail("Failed to extract " .. asset_name .. ": " .. tostring(ext_err))
 						return
 					end
-					local extracted_bin = Helpers.find_in_tree(extract_dir, bin_name)
+					local extracted_bin = helpers.find_in_tree(extract_dir, bin_name)
 					if not extracted_bin then
 						fail("Could not find " .. bin_name .. " inside extracted archive.")
 						return
 					end
-					local ok_bin_dir, bin_dir_err = Helpers.mkdir_p(bin_dir)
+					local ok_bin_dir, bin_dir_err = helpers.mkdir_p(bin_dir)
 					if not ok_bin_dir then
 						fail("Failed to create bin directory: " .. tostring(bin_dir_err))
 						return
 					end
 					pcall(vim.uv.fs_unlink, new_bin)
 					local ok_copy, copy_err = vim.uv.fs_copyfile(extracted_bin, new_bin)
-					Helpers.rm_rf(stage_dir)
+					helpers.rm_rf(stage_dir)
 					if not ok_copy then
 						fail("Failed to install ctags binary: " .. tostring(copy_err))
 						return
@@ -263,13 +264,13 @@ function M.bootstrap_ctags(on_complete)
 					if not p.is_win then
 						pcall(vim.uv.fs_chmod, new_bin, 493) -- 0755
 					end
-					Helpers.verify_binary(new_bin, { "--version" }, { expect = "Universal Ctags" }, step(function(ok_ver, detail)
+					helpers.verify_binary(new_bin, { "--version" }, { expect = "Universal Ctags" }, step(function(ok_ver, detail)
 						if not ok_ver then
 							fail("Installed ctags binary failed verification: " .. tostring(detail))
 							return
 						end
 						pcall(vim.uv.fs_unlink, old_bin)
-						local had_existing = Helpers.exists(final_bin)
+						local had_existing = helpers.exists(final_bin)
 						if had_existing then
 							if p.is_win then
 								pcall(vim.uv.fs_chmod, final_bin, 438) -- 0666
@@ -281,7 +282,7 @@ function M.bootstrap_ctags(on_complete)
 						end
 						local ok_mv, mv_err = vim.uv.fs_rename(new_bin, final_bin)
 						if not ok_mv then
-							if had_existing and Helpers.exists(old_bin) then
+							if had_existing and helpers.exists(old_bin) then
 								pcall(vim.uv.fs_rename, old_bin, final_bin)
 							end
 							fail("Failed to replace existing ctags binary: " .. tostring(mv_err))
@@ -289,14 +290,14 @@ function M.bootstrap_ctags(on_complete)
 						end
 						pcall(vim.uv.fs_unlink, old_bin)
 						M.reset_cache()
-						Helpers.ensure_on_path(bin_dir)
+						helpers.ensure_on_path(bin_dir)
 						finish(final_bin)
 						pcall(done, "Universal Ctags installed to " .. final_bin, vim.log.levels.INFO)
 					end))
 				end))
 			end))
 		end
-		local ok_start, start_err = pcall(Helpers.github_find_asset, {
+		local ok_start, start_err = pcall(helpers.github_find_asset, {
 			repos = repos,
 			rank = rank_asset,
 			latest = false,
@@ -325,17 +326,17 @@ function M.ensure_ctags(on_ready)
 		return
 	end
 	M.bootstrap_ctags(function(bootstrapped_bin)
-		if bootstrapped_bin and Helpers.is_executable_file(bootstrapped_bin) then
-			cb(Helpers.norm_path(bootstrapped_bin))
+		if bootstrapped_bin and helpers.is_executable_file(bootstrapped_bin) then
+			cb(helpers.norm_path(bootstrapped_bin))
 		else
 			cb(resolve_ctags_sync())
 		end
 	end)
 end
 function M.parse_include_dirs(text, exists)
-	exists = exists or Helpers.is_dir
+	exists = exists or helpers.is_dir
 	local include_dirs, seen, in_includes = {}, {}, false
-	for _, line in ipairs(Helpers.split(text or "", "\n")) do
+	for _, line in ipairs(helpers.split(text or "", "\n")) do
 		line = line:gsub("\r$", "")
 		if line:find("#include <...>", 1, true) then
 			in_includes = true
@@ -344,7 +345,7 @@ function M.parse_include_dirs(text, exists)
 				break
 			end
 			local cleaned = vim.trim(line):gsub("%s*%(framework directory%)$", "")
-			local dir = Helpers.norm_path(cleaned)
+			local dir = helpers.norm_path(cleaned)
 			if dir ~= "" and not seen[dir] and exists(dir) then
 				seen[dir] = true
 				include_dirs[#include_dirs + 1] = dir
@@ -354,10 +355,10 @@ function M.parse_include_dirs(text, exists)
 	return include_dirs
 end
 function M.parse_msvc_include(value, exists)
-	exists = exists or Helpers.is_dir
+	exists = exists or helpers.is_dir
 	local include_dirs, seen = {}, {}
-	for _, raw_dir in ipairs(Helpers.split(value or "", ";")) do
-		local dir = Helpers.norm_path(vim.trim(raw_dir))
+	for _, raw_dir in ipairs(helpers.split(value or "", ";")) do
+		local dir = helpers.norm_path(vim.trim(raw_dir))
 		if dir ~= "" and not seen[dir] and exists(dir) then
 			seen[dir] = true
 			include_dirs[#include_dirs + 1] = dir
@@ -369,11 +370,11 @@ local function get_target_dir()
 	local buf_path = vim.api.nvim_buf_get_name(0)
 	if buf_path ~= "" then
 		local buf_dir = vim.fs.dirname(buf_path)
-		if buf_dir and buf_dir ~= "" and Helpers.is_dir(buf_dir) then
-			return Helpers.norm_path(buf_dir)
+		if buf_dir and buf_dir ~= "" and helpers.is_dir(buf_dir) then
+			return helpers.norm_path(buf_dir)
 		end
 	end
-	return Helpers.norm_path(vim.fn.getcwd())
+	return helpers.norm_path(vim.fn.getcwd())
 end
 local function run_ctags_passes(ctags_bin, cwd, primary_args, append_args, done)
 	local cmd1 = { ctags_bin }
@@ -410,22 +411,22 @@ function M.ctags()
 	local ctags = resolve_ctags_sync()
 	if not ctags then
 		vim.notify(
-			"Ctags not found; run :CtagsBootstrap or install manually.\n" .. Helpers.manual_install_guide("ctags", Helpers.get_platform()),
+			"Ctags not found; run :CtagsBootstrap or install manually.\n" .. helpers.manual_install_guide("ctags", helpers.get_platform()),
 			vim.log.levels.WARN
 		)
 		return
 	end
-	local compiler_exe, compiler_name = Helpers.find_c_compiler()
+	local compiler_exe, compiler_name = helpers.find_c_compiler()
 	if not compiler_exe then
 		vim.notify(
-			"No C compiler found to detect include paths.\n" .. Helpers.manual_install_guide("c_compiler", Helpers.get_platform()),
+			"No C compiler found to detect include paths.\n" .. helpers.manual_install_guide("c_compiler", helpers.get_platform()),
 			vim.log.levels.ERROR
 		)
 		return
 	end
 	local target_dir = get_target_dir()
 	local function build_tags(include_dirs)
-		Helpers.with_job_progress("Generating C M", function(done)
+		helpers.with_job_progress("Generating C Ctags", function(done)
 			local primary = { "-R", "--languages=C", "--c-kinds=+p", target_dir }
 			local secondary = nil
 			if #include_dirs > 0 then
@@ -458,12 +459,12 @@ function M.pytags()
 	local ctags = resolve_ctags_sync()
 	if not ctags then
 		vim.notify(
-			"Ctags not found; run :CtagsBootstrap or install manually.\n" .. Helpers.manual_install_guide("ctags", Helpers.get_platform()),
+			"Ctags not found; run :CtagsBootstrap or install manually.\n" .. helpers.manual_install_guide("ctags", helpers.get_platform()),
 			vim.log.levels.WARN
 		)
 		return
 	end
-	local python = Helpers.find_python()
+	local python = helpers.find_python()
 	if not python then
 		vim.notify("Python executable not found on PATH.", vim.log.levels.ERROR)
 		return
@@ -480,9 +481,9 @@ function M.pytags()
 			end
 			local include_dirs = {}
 			local seen = {}
-			for _, line in ipairs(Helpers.split(res.stdout or "", "\n")) do
-				local dir = Helpers.norm_path(vim.trim(line))
-				if dir ~= "" and dir ~= target_dir and not seen[dir] and Helpers.is_dir(dir) then
+			for _, line in ipairs(helpers.split(res.stdout or "", "\n")) do
+				local dir = helpers.norm_path(vim.trim(line))
+				if dir ~= "" and dir ~= target_dir and not seen[dir] and helpers.is_dir(dir) then
 					seen[dir] = true
 					include_dirs[#include_dirs + 1] = dir
 				end
@@ -491,7 +492,7 @@ function M.pytags()
 				vim.notify("No Python library include paths found.", vim.log.levels.WARN)
 				return
 			end
-			Helpers.with_job_progress("Generating Python M", function(done)
+			helpers.with_job_progress("Generating Python Ctags", function(done)
 				local primary = { "-R", "--languages=Python", "--python-kinds=+cfmi", target_dir }
 				local secondary = { "-R", "--languages=Python", "--python-kinds=+cfmi", "-a" }
 				vim.list_extend(secondary, include_dirs)
@@ -510,8 +511,8 @@ function M.pytags()
 	end
 end
 function M.setup()
-	local bin_dir = Helpers.get_bin_dir()
-	Helpers.ensure_on_path(bin_dir)
+	local bin_dir = helpers.get_bin_dir()
+	helpers.ensure_on_path(bin_dir)
 	vim.api.nvim_create_user_command("CtagsBootstrap", function()
 		M.bootstrap_ctags()
 	end, {})

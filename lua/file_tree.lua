@@ -1,12 +1,14 @@
-local Helpers = require("helpers")
+local helpers = require("helpers")
+
 local M = {
 	cr_orig = nil,
 	x_orig = nil,
 	ns = vim.api.nvim_create_namespace("netrw_connectors"),
 	has_inline = vim.fn.has("nvim-0.10") == 1,
+	is_win = helpers.is_windows_host(),
+	unpack = table.unpack or unpack,  ---@diagnostic disable-line: deprecated
 }
 
-local is_win = Helpers.is_windows_host()
 local yanked_paths = {}
 local cut_paths = {}
 local watchers = {}
@@ -22,23 +24,23 @@ vim.g.netrw_hide = 1
 if not vim.g.netrw_list_hide or vim.g.netrw_list_hide == "" then
 	vim.g.netrw_list_hide = [[\%(^\|\s\)\.\S\+]]
 end
-vim.g.netrw_localrmdir = is_win and "rmdir /s /q" or "rm -rf"
+vim.g.netrw_localrmdir = M.is_win and "rmdir /s /q" or "rm -rf"
 local function clean_target_path(raw_path)
 	if type(raw_path) ~= "string" or raw_path == "" then return nil end
-	local norm = Helpers.norm_path(raw_path)
+	local norm = helpers.norm_path(raw_path)
 	if not norm or norm == "" then return nil end
 	return norm
 end
 local function path_eq(a, b)
 	if not a or not b then return false end
-	if is_win then
+	if M.is_win then
 		return a:lower() == b:lower()
 	end
 	return a == b
 end
 local function is_same_or_descendant(candidate, ancestor)
 	if not candidate or not ancestor then return false end
-	if is_win then
+	if M.is_win then
 		candidate = candidate:lower()
 		ancestor = ancestor:lower()
 	end
@@ -78,7 +80,7 @@ local function validate_relative_subpath(rel_path)
 		return false, "Path cannot consist solely of slashes."
 	end
 	for seg in cleaned:gmatch("[^/\\]+") do
-		local ok, err = Helpers.is_valid_filename(seg)
+		local ok, err = helpers.is_valid_filename(seg)
 		if not ok then
 			return false, err
 		end
@@ -109,7 +111,7 @@ function M.get_root()
 	local raw = vim.w.netrw_treetop or vim.b.netrw_curdir
 	local cleaned = clean_target_path(raw)
 	if cleaned then
-		return Helpers.resolve_path(cleaned) or cleaned
+		return helpers.resolve_path(cleaned) or cleaned
 	end
 	return nil
 end
@@ -148,13 +150,13 @@ end
 local function should_skip_watch_dir(dir_path)
 	local base = vim.fs.basename(dir_path)
 	if not base then return false end
-	local lower = is_win and base:lower() or base
+	local lower = M.is_win and base:lower() or base
 	return lower == ".git" or lower == "node_modules" or lower == ".cache"
 end
 local function watch_directory(dir_path)
 	local norm = clean_target_path(dir_path)
 	if not norm or norm == "" or watchers[norm] or should_skip_watch_dir(norm) then return end
-	if not Helpers.is_dir(norm) then return end
+	if not helpers.is_dir(norm) then return end
 	local handle = vim.uv.new_fs_event()
 	if not handle then return end
 	local ok = pcall(function()
@@ -180,7 +182,7 @@ local function collect_watched_dirs(buf)
 		for lnum = 1, line_count do
 			local line = table.concat(vim.api.nvim_buf_get_lines(buf, lnum - 1, lnum, false))
 			local p = clean_target_path(M.get_fullpath_under_cursor(lnum, false))
-			if p and Helpers.is_dir(p) and (line:match("/%s*$") or line:match("/%s+%-+>") or lnum == 1) then
+			if p and helpers.is_dir(p) and (line:match("/%s*$") or line:match("/%s+%-+>") or lnum == 1) then
 				dirs[#dirs + 1] = p
 			end
 		end
@@ -240,7 +242,7 @@ local function collect_expanded_paths(buf, root)
 	for lnum = 1, line_count - 1 do
 		if is_line_expanded(buf, lnum) then
 			local full = clean_target_path(M.get_fullpath_under_cursor(lnum, false))
-			if full and Helpers.is_dir(full) then
+			if full and helpers.is_dir(full) then
 				expanded[#expanded + 1] = full
 			end
 		end
@@ -312,7 +314,7 @@ local function reopen_expanded_dirs(tree_win, buf, target_paths)
 	local sorted = {}
 	for _, p in ipairs(target_paths) do
 		local norm = clean_target_path(p)
-		if norm and Helpers.is_dir(norm) then
+		if norm and helpers.is_dir(norm) then
 			sorted[#sorted + 1] = norm
 		end
 	end
@@ -356,7 +358,7 @@ function M.refresh(target_dir)
 			local raw_root = target_dir or vim.w.netrw_treetop or vim.b.netrw_curdir
 			local root = clean_target_path(raw_root)
 			if root then
-				root = Helpers.resolve_path(root) or root
+				root = helpers.resolve_path(root) or root
 			end
 			if not root or root == "" then return end
 			local cursor = vim.api.nvim_win_get_cursor(tree_win)
@@ -418,12 +420,12 @@ function M.get_fullpath_under_cursor(target_lnum, resolve)
 		end
 		return d, rest
 	end
-	local lnum = target_lnum or select(1, Helpers.unpack(vim.api.nvim_win_get_cursor(0)))
+	local lnum = target_lnum or select(1, M.unpack(vim.api.nvim_win_get_cursor(0)))
 	local line_str = table.concat(vim.api.nvim_buf_get_lines(0, lnum - 1, lnum, false))
 	local cur_depth, name = depth_and_name(line_str)
 	local raw_path
 	if name == ".." then
-		raw_path = Helpers.join_path(base_dir, "..")
+		raw_path = helpers.join_path(base_dir, "..")
 	elseif name == "" or cur_depth == 0 then
 		raw_path = base_dir
 	else
@@ -438,17 +440,17 @@ function M.get_fullpath_under_cursor(target_lnum, resolve)
 				want_depth = d
 			end
 		end
-		raw_path = Helpers.join_path(base_dir, table.concat(parts, "/"))
+		raw_path = helpers.join_path(base_dir, table.concat(parts, "/"))
 	end
-	return resolve and clean_target_path(Helpers.resolve_path(raw_path)) or clean_target_path(raw_path)
+	return resolve and clean_target_path(helpers.resolve_path(raw_path)) or clean_target_path(raw_path)
 end
 local function is_protected_path(path)
 	local root = M.get_root()
 	local norm_p = clean_target_path(path)
 	if not norm_p or not root then return true end
-	local parent = clean_target_path(Helpers.join_path(root, ".."))
-	local res_p = clean_target_path(Helpers.resolve_path(norm_p))
-	local res_root = clean_target_path(Helpers.resolve_path(root))
+	local parent = clean_target_path(helpers.join_path(root, ".."))
+	local res_p = clean_target_path(helpers.resolve_path(norm_p))
+	local res_root = clean_target_path(helpers.resolve_path(root))
 	return path_eq(norm_p, root)
 		or (parent ~= nil and path_eq(norm_p, parent))
 		or (res_p ~= nil and res_root ~= nil and path_eq(res_p, res_root))
@@ -475,16 +477,16 @@ local function format_shell_cmd(template, target_path)
 	local quoted_base = vim.fn.shellescape(base)
 	local cmd = template
 	local had_path_placeholder = false
-	if Helpers.contains(cmd, "{path}") then
-		cmd = Helpers.substitute(cmd, "{path}", quoted_path, "g")
+	if helpers.contains(cmd, "{path}") then
+		cmd = helpers.substitute(cmd, "{path}", quoted_path, "g")
 		had_path_placeholder = true
 	end
-	if Helpers.contains(cmd, "{}") then
-		cmd = Helpers.substitute(cmd, "{}", quoted_path, "g")
+	if helpers.contains(cmd, "{}") then
+		cmd = helpers.substitute(cmd, "{}", quoted_path, "g")
 		had_path_placeholder = true
 	end
-	if Helpers.contains(cmd, "{name}") then
-		cmd = Helpers.substitute(cmd, "{name}", quoted_base, "g")
+	if helpers.contains(cmd, "{name}") then
+		cmd = helpers.substitute(cmd, "{name}", quoted_base, "g")
 	end
 	if not had_path_placeholder then
 		cmd = cmd .. " " .. quoted_path
@@ -492,7 +494,7 @@ local function format_shell_cmd(template, target_path)
 	return cmd
 end
 local function build_shell_argv(full_cmd)
-	if is_win then
+	if M.is_win then
 		return { "cmd.exe", "/c", full_cmd }
 	end
 	return { "sh", "-c", full_cmd }
@@ -540,7 +542,7 @@ function M.run_cmd_under_cursor()
 		vim.notify("Cannot run command on tree root or parent directory.", vim.log.levels.WARN)
 		return
 	end
-	if not Helpers.exists(path) then
+	if not helpers.exists(path) then
 		vim.notify("Path does not exist: " .. path, vim.log.levels.WARN)
 		return
 	end
@@ -550,7 +552,7 @@ function M.run_cmd_selected()
 	local paths = get_visual_paths()
 	local valid = {}
 	for _, p in ipairs(paths) do
-		if Helpers.exists(p) then
+		if helpers.exists(p) then
 			valid[#valid + 1] = p
 		end
 	end
@@ -566,16 +568,16 @@ local function copy_entry_recursive(src, dst)
 	if not src_norm or not dst_norm then
 		return false, "Invalid source or destination path."
 	end
-	if Helpers.exists(dst_norm) then
+	if helpers.exists(dst_norm) then
 		return false, "Target already exists: " .. vim.fs.basename(dst_norm)
 	end
-	if Helpers.is_dir(src_norm) then
-		local src_resolved = clean_target_path(Helpers.resolve_path(src_norm)) or src_norm
-		local dst_parent_resolved = clean_target_path(Helpers.resolve_path(vim.fs.dirname(dst_norm))) or dst_norm
+	if helpers.is_dir(src_norm) then
+		local src_resolved = clean_target_path(helpers.resolve_path(src_norm)) or src_norm
+		local dst_parent_resolved = clean_target_path(helpers.resolve_path(vim.fs.dirname(dst_norm))) or dst_norm
 		if is_same_or_descendant(dst_parent_resolved, src_resolved) then
 			return false, "Cannot copy directory into itself: " .. vim.fs.basename(src_norm)
 		end
-		local ok_dir, dir_err = Helpers.mkdir_p(dst_norm)
+		local ok_dir, dir_err = helpers.mkdir_p(dst_norm)
 		if not ok_dir then
 			return false, tostring(dir_err)
 		end
@@ -587,8 +589,8 @@ local function copy_entry_recursive(src, dst)
 			local name = vim.uv.fs_scandir_next(handle)
 			if not name then break end
 			local ok_child, child_err = copy_entry_recursive(
-				Helpers.join_path(src_norm, name),
-				Helpers.join_path(dst_norm, name)
+				helpers.join_path(src_norm, name),
+				helpers.join_path(dst_norm, name)
 			)
 			if not ok_child then
 				return false, child_err
@@ -597,8 +599,8 @@ local function copy_entry_recursive(src, dst)
 		return true
 	end
 	local parent = clean_target_path(vim.fs.dirname(dst_norm))
-	if parent and parent ~= "" and not Helpers.is_dir(parent) then
-		local ok_parent, parent_err = Helpers.mkdir_p(parent)
+	if parent and parent ~= "" and not helpers.is_dir(parent) then
+		local ok_parent, parent_err = helpers.mkdir_p(parent)
 		if not ok_parent then
 			return false, tostring(parent_err)
 		end
@@ -629,19 +631,19 @@ local function move_entry(src, dst)
 	if not src_norm or not dst_norm then
 		return false, "Invalid source or destination path."
 	end
-	if Helpers.exists(dst_norm) then
+	if helpers.exists(dst_norm) then
 		return false, "Target already exists: " .. vim.fs.basename(dst_norm)
 	end
-	if Helpers.is_dir(src_norm) then
-		local src_resolved = clean_target_path(Helpers.resolve_path(src_norm)) or src_norm
-		local dst_parent_resolved = clean_target_path(Helpers.resolve_path(vim.fs.dirname(dst_norm))) or dst_norm
+	if helpers.is_dir(src_norm) then
+		local src_resolved = clean_target_path(helpers.resolve_path(src_norm)) or src_norm
+		local dst_parent_resolved = clean_target_path(helpers.resolve_path(vim.fs.dirname(dst_norm))) or dst_norm
 		if is_same_or_descendant(dst_parent_resolved, src_resolved) then
 			return false, "Cannot move directory into itself: " .. vim.fs.basename(src_norm)
 		end
 	end
 	local parent = clean_target_path(vim.fs.dirname(dst_norm))
-	if parent and parent ~= "" and not Helpers.is_dir(parent) then
-		local ok, err = Helpers.mkdir_p(parent)
+	if parent and parent ~= "" and not helpers.is_dir(parent) then
+		local ok, err = helpers.mkdir_p(parent)
 		if not ok then return false, tostring(err) end
 	end
 	local ok, rename_err = vim.uv.fs_rename(src_norm, dst_norm)
@@ -650,7 +652,7 @@ local function move_entry(src, dst)
 	if not ok_copy then
 		return false, ("rename failed (%s), copy failed: %s"):format(tostring(rename_err), tostring(copy_err))
 	end
-	local ok_rm, rm_err = Helpers.rm_rf(src_norm)
+	local ok_rm, rm_err = helpers.rm_rf(src_norm)
 	if not ok_rm then
 		return false, "moved but source cleanup failed: " .. tostring(rm_err)
 	end
@@ -662,7 +664,7 @@ function M.yank_under_cursor()
 		vim.notify("Cannot yank tree root or parent directory.", vim.log.levels.WARN)
 		return
 	end
-	if not Helpers.exists(path) then
+	if not helpers.exists(path) then
 		vim.notify("Path does not exist: " .. path, vim.log.levels.WARN)
 		return
 	end
@@ -678,7 +680,7 @@ function M.yank_selected()
 	end
 	local valid = {}
 	for _, p in ipairs(paths) do
-		if Helpers.exists(p) then
+		if helpers.exists(p) then
 			valid[#valid + 1] = p
 		end
 	end
@@ -697,7 +699,7 @@ function M.cut_under_cursor()
 		vim.notify("Cannot cut tree root or parent directory.", vim.log.levels.WARN)
 		return
 	end
-	if not Helpers.exists(path) then
+	if not helpers.exists(path) then
 		vim.notify("Path does not exist: " .. path, vim.log.levels.WARN)
 		return
 	end
@@ -713,7 +715,7 @@ function M.cut_selected()
 	end
 	local valid = {}
 	for _, p in ipairs(paths) do
-		if Helpers.exists(p) then
+		if helpers.exists(p) then
 			valid[#valid + 1] = p
 		end
 	end
@@ -734,14 +736,14 @@ function M.paste_under_cursor()
 		return
 	end
 	local dest_dir
-	local row = select(1, Helpers.unpack(vim.api.nvim_win_get_cursor(0)))
+	local row = select(1, M.unpack(vim.api.nvim_win_get_cursor(0)))
 	if row == 1 then
 		dest_dir = M.get_root()
 	else
 		local target = clean_target_path(M.get_fullpath_under_cursor(nil, false))
 		if target and vim.fs.basename(target) == ".." then
-			dest_dir = clean_target_path(vim.fs.dirname(Helpers.resolve_path(target)))
-		elseif target and Helpers.is_dir(target) then
+			dest_dir = clean_target_path(vim.fs.dirname(helpers.resolve_path(target)))
+		elseif target and helpers.is_dir(target) then
 			dest_dir = target
 		elseif target then
 			dest_dir = clean_target_path(vim.fs.dirname(target))
@@ -756,11 +758,11 @@ function M.paste_under_cursor()
 	local filtered = is_move and filter_nested_paths(paths) or paths
 	local pasted, skipped = 0, 0
 	for _, src in ipairs(filtered) do
-		if Helpers.exists(src) then
+		if helpers.exists(src) then
 			if is_move and path_eq(clean_target_path(vim.fs.dirname(src)), dest_dir) then
 				skipped = skipped + 1
 			else
-				local dst = Helpers.join_path(dest_dir, vim.fs.basename(src))
+				local dst = helpers.join_path(dest_dir, vim.fs.basename(src))
 				local ok, err
 				if is_move then
 					ok, err = move_entry(src, dst)
@@ -790,7 +792,7 @@ function M.paste_under_cursor()
 end
 function M.enter_directory_under_cursor()
 	local target = clean_target_path(M.get_fullpath_under_cursor())
-	if not target or not Helpers.is_dir(target) then return end
+	if not target or not helpers.is_dir(target) then return end
 	stop_watchers()
 	local tree_win = vim.api.nvim_get_current_win()
 	vim.api.nvim_win_call(tree_win, function()
@@ -813,17 +815,17 @@ function M.open_file_tree()
 		return
 	end
 	local buf_path = vim.api.nvim_buf_get_name(0)
-	local raw_start = (buf_path ~= "" and Helpers.exists(buf_path))
-		and (Helpers.is_dir(buf_path) and buf_path or vim.fs.dirname(buf_path))
+	local raw_start = (buf_path ~= "" and helpers.exists(buf_path))
+		and (helpers.is_dir(buf_path) and buf_path or vim.fs.dirname(buf_path))
 		or vim.uv.cwd()
 		or vim.uv.os_homedir()
 		or "."
 	local start_dir = clean_target_path(raw_start)
 	if start_dir then
-		start_dir = Helpers.resolve_path(start_dir) or start_dir
+		start_dir = helpers.resolve_path(start_dir) or start_dir
 	end
 	clear_netrw_window_vars(vim.api.nvim_get_current_win())
-	vim.cmd.Lexplore(start_dir)
+	vim.cmd("Lexplore " .. vim.fn.fnameescape(start_dir or "."))
 	local opened_win = M.is_tree_open()
 	if opened_win then
 		cleanup_spurious_empty_wins(opened_win)
@@ -835,7 +837,7 @@ function M.open_under_cursor_split()
 	local full_path = clean_target_path(M.get_fullpath_under_cursor())
 	local root_norm = M.get_root()
 	if not full_path or path_eq(full_path, root_norm) then return end
-	if Helpers.is_dir(full_path) then
+	if helpers.is_dir(full_path) then
 		trigger_toggle_sync(vim.api.nvim_get_current_win())
 		sync_watchers(vim.api.nvim_get_current_buf())
 		return
@@ -847,7 +849,7 @@ function M.open_under_cursor_split()
 		local right_buf = vim.api.nvim_win_get_buf(right_winid)
 		if vim.bo[right_buf].buftype == "" then
 			vim.api.nvim_set_current_win(right_winid)
-			local ok, err = pcall(vim.cmd.edit, full_path)
+			local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(full_path))
 			if not ok then
 				vim.notify("Cannot open file: " .. tostring(err), vim.log.levels.WARN)
 			end
@@ -863,7 +865,7 @@ function M.open_under_cursor_only()
 	local full_path = clean_target_path(M.get_fullpath_under_cursor())
 	local root_norm = M.get_root()
 	if not full_path or path_eq(full_path, root_norm) then return end
-	if Helpers.is_dir(full_path) then
+	if helpers.is_dir(full_path) then
 		M.enter_directory_under_cursor()
 		return
 	end
@@ -872,13 +874,13 @@ function M.open_under_cursor_only()
 		vim.notify("Cannot close other windows (unsaved changes).", vim.log.levels.WARN)
 		return
 	end
-	vim.cmd.edit(full_path)
+	vim.cmd("edit " .. vim.fn.fnameescape(full_path))
 end
 function M.open_under_cursor_vsplit()
 	local full_path = clean_target_path(M.get_fullpath_under_cursor())
 	local root_norm = M.get_root()
 	if not full_path or path_eq(full_path, root_norm) then return end
-	if Helpers.is_dir(full_path) then
+	if helpers.is_dir(full_path) then
 		trigger_toggle_sync(vim.api.nvim_get_current_win())
 		sync_watchers(vim.api.nvim_get_current_buf())
 		return
@@ -906,12 +908,12 @@ function M.create_entry()
 		return
 	end
 	local directory
-	local row = select(1, Helpers.unpack(vim.api.nvim_win_get_cursor(0)))
+	local row = select(1, M.unpack(vim.api.nvim_win_get_cursor(0)))
 	if row == 1 then
 		directory = M.get_root()
 	else
 		local target = clean_target_path(M.get_fullpath_under_cursor(nil, false))
-		if target and Helpers.is_dir(target) then
+		if target and helpers.is_dir(target) then
 			directory = target
 		elseif target then
 			directory = clean_target_path(vim.fs.dirname(target))
@@ -923,12 +925,12 @@ function M.create_entry()
 		return
 	end
 	local clean_rel = f_name:gsub("^[/\\]+", ""):gsub("[/\\]+$", "")
-	local full_path = clean_target_path(Helpers.join_path(directory, clean_rel))
-	if not full_path or Helpers.exists(full_path) then
+	local full_path = clean_target_path(helpers.join_path(directory, clean_rel))
+	if not full_path or helpers.exists(full_path) then
 		vim.notify("File or directory already exists: " .. clean_rel, vim.log.levels.WARN)
 		return
 	end
-	local ok, err = is_dir_req and Helpers.mkdir_p(full_path) or Helpers.touch(full_path) ---@diagnostic disable-line: unbalanced-assignments
+	local ok, err = is_dir_req and helpers.mkdir_p(full_path) or helpers.touch(full_path) ---@diagnostic disable-line: unbalanced-assignments
 	if not ok then
 		vim.notify("Create failed: " .. tostring(err), vim.log.levels.ERROR)
 		return
@@ -945,8 +947,8 @@ function M.delete_under_cursor()
 	local confirm = vim.fn.input(("Delete %s? (y/n): "):format(vim.fs.basename(path)))
 	vim.cmd("echohl None")
 	if confirm == "y" then
-		if Helpers.exists(path) then
-			local ok, err = Helpers.rm_rf(path)
+		if helpers.exists(path) then
+			local ok, err = helpers.rm_rf(path)
 			if not ok then
 				vim.notify("Delete failed: " .. tostring(err), vim.log.levels.ERROR)
 			end
@@ -969,8 +971,8 @@ function M.delete_selected()
 		if confirm ~= "y" then return end
 		for _, p in ipairs(paths) do
 			local norm_p = clean_target_path(p)
-			if norm_p and Helpers.exists(norm_p) then
-				local ok, err = Helpers.rm_rf(norm_p)
+			if norm_p and helpers.exists(norm_p) then
+				local ok, err = helpers.rm_rf(norm_p)
 				if not ok then
 					vim.notify("Delete failed: " .. tostring(err), vim.log.levels.ERROR)
 				end
@@ -1001,15 +1003,15 @@ function M.rename_entry()
 		return
 	end
 	local clean_new = new_name:gsub("^[/\\]+", ""):gsub("[/\\]+$", "")
-	local new_path = clean_target_path(Helpers.join_path(directory, clean_new))
+	local new_path = clean_target_path(helpers.join_path(directory, clean_new))
 	if not new_path then return end
-	if Helpers.exists(new_path) then
+	if helpers.exists(new_path) then
 		vim.notify("Target already exists: " .. clean_new, vim.log.levels.WARN)
 		return
 	end
 	local new_parent = clean_target_path(vim.fs.dirname(new_path))
-	if new_parent and new_parent ~= "" and not Helpers.is_dir(new_parent) then
-		Helpers.mkdir_p(new_parent)
+	if new_parent and new_parent ~= "" and not helpers.is_dir(new_parent) then
+		helpers.mkdir_p(new_parent)
 	end
 	local ok, err = vim.uv.fs_rename(old_path, new_path)
 	if not ok then
@@ -1021,9 +1023,9 @@ end
 function M.cd_to_current_file()
 	if vim.bo.buftype ~= "" or vim.bo.filetype == "netrw" or vim.fn.win_gettype() ~= "" then return end
 	local file_name = vim.api.nvim_buf_get_name(0)
-	if file_name == "" or Helpers.is_dir(file_name) or not Helpers.exists(file_name) then return end
-	local dir = clean_target_path(Helpers.resolve_path(vim.fs.dirname(file_name)))
-	if dir and dir ~= "" and Helpers.is_dir(dir) then
+	if file_name == "" or helpers.is_dir(file_name) or not helpers.exists(file_name) then return end
+	local dir = clean_target_path(helpers.resolve_path(vim.fs.dirname(file_name)))
+	if dir and dir ~= "" and helpers.is_dir(dir) then
 		pcall(vim.api.nvim_set_current_dir, dir)
 	end
 end
@@ -1046,7 +1048,6 @@ function M.netrw_operations_setup()
 					M.x_orig = mapped
 				end
 			end
-			vim.api.nvim_set_hl(0, "Question", { fg = "#BB9AF7", bold = true })
 			vim.opt_local.colorcolumn = "0"
 			vim.opt_local.statusline = "%!v:lua.StatusLineRender(2)"
 			sync_watchers(ev.buf)
@@ -1146,8 +1147,6 @@ local function read_netrw_var(buf, key)
 	return nil
 end
 local function set_netrw_hl()
-	vim.api.nvim_set_hl(0, "NetrwSize", { fg = "#E0AF68" })
-	vim.api.nvim_set_hl(0, "NetrwConnector", { link = "Comment", default = true })
 end
 local function parse_netrw_line(line, depth_str)
 	local depth = 0
@@ -1173,7 +1172,7 @@ end
 local function format_size(bytes)
 	local n = tonumber(bytes)
 	if not n or n < 0 then return "" end
-	local units = { "B", "K", "M", "G", "T" }
+	local units = { "B", "K", "FileTree", "G", "T" }
 	local i = 1
 	while n >= 1024 and i < #units do
 		n = n / 1024
@@ -1186,7 +1185,7 @@ local function format_size(bytes)
 end
 local function format_time(epoch)
 	if not epoch or epoch < 0 then return "" end
-	local ok, formatted = pcall(os.date, "%Y-%m-%d %H:%M", epoch)
+	local ok, formatted = pcall(os.date, "%Y-%m-%d %H:%FileTree", epoch)
 	return (ok and type(formatted) == "string") and formatted or ""
 end
 local function get_buf_base_dir(buf, is_tree)
@@ -1297,14 +1296,14 @@ function M.render(buf)
 		if show_meta and not is_netrw_banner(line) and name ~= "" and name ~= "." and name ~= ".." then
 			local full_path = nil
 			if d > 0 then
-				full_path = Helpers.join_path(base_dir, Helpers.unpack(dir_stack, 1, d))
+				full_path = helpers.join_path(base_dir, M.unpack(dir_stack, 1, d))
 			elseif is_tree then
-				full_path = Helpers.norm_path(base_dir)
+				full_path = helpers.norm_path(base_dir)
 			else
-				full_path = Helpers.join_path(base_dir, name)
+				full_path = helpers.join_path(base_dir, name)
 			end
 			if full_path and full_path ~= "" then
-				local st = Helpers.stat(full_path) or (uv and uv.fs_lstat and uv.fs_lstat(full_path))
+				local st = helpers.stat(full_path) or (uv and uv.fs_lstat and uv.fs_lstat(full_path))
 				if st then
 					local formatted = ""
 					if is_size and st.type == "file" then

@@ -1,5 +1,6 @@
-local Helpers = require("helpers")
-local FileTree = require("file_tree")
+local helpers = require("helpers")
+local file_tree = require("file_tree")
+
 local M = {
 	PREVIEW_ON = false,
 	PREVIEW_WIN = nil
@@ -43,8 +44,8 @@ function M.preview()
 	local cbuf = vim.api.nvim_get_current_buf()
 	local filetype = vim.bo[cbuf].filetype
 	if vim.api.nvim_win_is_valid(cwin) then
-		local filename = FileTree.get_fullpath_under_cursor()
-		if Helpers.is_dir(filename) then
+		local filename = file_tree.get_fullpath_under_cursor()
+		if helpers.is_dir(filename) then
 			return
 		end
 		if filename ~= nil and string.sub(filename, -1) ~= '/' and vim.fn.filereadable(filename) and filetype == "netrw" then

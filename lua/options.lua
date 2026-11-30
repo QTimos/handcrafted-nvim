@@ -1,6 +1,6 @@
-local M = {}
-local hl = vim.hl or vim.highlight
-
+local M = {
+	hl = vim.hl or vim.highlight
+}
 function M.setup()
 	vim.g.mapleader = " "
 	vim.g.localleader = " "
@@ -8,7 +8,7 @@ function M.setup()
 	vim.g.netrw_list_hide = '^\\.\\.\\=/\\=$,^\\..*'
 	vim.g.netrw_hide = 0
 	vim.g.netrw_sizestyle = "b"
-	vim.g.netrw_timefmt = "%Y-%m-%d %H:%M:%S"
+	vim.g.netrw_timefmt = "%Y-%m-%d %H:%Options:%S"
 
 	-- General settings
 	vim.opt.modelines = 0
@@ -38,7 +38,7 @@ function M.setup()
 	vim.opt.listchars = { tab = "»-", trail = "·", extends = "›", precedes = "‹" }
 
 	-- Colorscheme settings
-	hl.priorities.semantic_tokens = 0
+	M.hl.priorities.semantic_tokens = 0
 end
 
 return M

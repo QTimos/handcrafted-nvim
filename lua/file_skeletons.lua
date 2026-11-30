@@ -18,7 +18,6 @@ local M = {
 		vim = "vim",
 	},
 }
-
 function M.make_header_guard(file_name, fallback_name)
 	local base = (file_name ~= "" and vim.fs.basename(file_name)) or fallback_name
 	return base:upper():gsub("[^A-Z0-9]", "_")

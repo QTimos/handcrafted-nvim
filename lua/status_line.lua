@@ -1,4 +1,8 @@
-local M = {}
+local helpers = require("helpers")
+
+local M = {
+	highlight = vim.api.nvim_set_hl
+}
 
 function M.status_line_render(flag)
 	local sort_modes = {
@@ -73,27 +77,38 @@ function M.status_line_render(flag)
 end
 function M.setup()
 	local function setup_colors()
-		local colors = { bg = "#0F111A", bg_alt = "#171B26", bg_dark = "#0A0C14",
-			fg = "#C0CAF5", fg_dark = "#A9B1D6", grey = "#3B4261", red = "#F7768E",
-			green = "#9ECE6A", yellow = "#E0AF68", blue = "#7AA2F7", magenta = "#BB9AF7",
-			cyan = "#7DCFFF", orange = "#FFB86C", pink = "#F5C2E7", selection = "#2A3A5A",
+		local colors = {
+			bg = helpers.get_hl("Normal", "bg", "#0F111A"),
+			bg_alt = helpers.get_hl("CursorLine", "bg", "#171B26"),
+			bg_dark = helpers.get_hl("NormalFloat", "bg", "#0A0C14"),
+			fg = helpers.get_hl("Normal", "fg", "#C0CAF5"),
+			fg_dark = helpers.get_hl("Comment", "fg", "#A9B1D6"),
+			grey = helpers.get_hl("LineNr", "fg", "#3B4261"),
+			red = helpers.get_hl("Error", "fg", "#F7768E"),
+			green = helpers.get_hl("String", "fg", "#9ECE6A"),
+			yellow = helpers.get_hl("DiagnosticWarn", "fg", "#E0AF68"),
+			blue = helpers.get_hl("Function", "fg", "#7AA2F7"),
+			magenta = helpers.get_hl("Keyword", "fg", "#BB9AF7"),
+			cyan = helpers.get_hl("Special", "fg", "#7DCFFF"),
+			orange = helpers.get_hl("Constant", "fg", "#FFB86C"),
+			pink = helpers.get_hl("@property", "fg", "#F5C2E7"),
+			selection = helpers.get_hl("Visual", "bg", "#2A3A5A"),
 		}
-		local hl = vim.api.nvim_set_hl
-		hl(0, "MyStlNormal", { bg = colors.cyan, fg = colors.bg, bold = true })
-		hl(0, "MyStlInsert", { bg = colors.yellow, fg = colors.bg, italic = true, bold = true })
-		hl(0, "MyStlVisual", { bg = colors.pink, fg = colors.bg, italic = true })
-		hl(0, "MyStlCommand", { bg = colors.red, fg = colors.bg, bold = true })
-		hl(0, "MyStlReplace", { bg = colors.magenta, fg = colors.bg, bold = true })
-		hl(0, "MyStlICompletion", { bg = colors.green, fg = colors.bg, bold = true })
-		hl(0, "MyStlTerminal", { bg = colors.fg_dark, fg = colors.bg, bold = true, italic = true })
-		hl(0, "MyStlFileType", { bg = colors.pink, fg = colors.bg, bold = true, italic = true })
-		hl(0, "MyStlFileLines", { bg = colors.bg_alt, fg = colors.red, bold = true, italic = true })
-		hl(0, "MyNetrwSort", { bg = colors.pink, fg = colors.bg, bold = true })
+		M.highlight(0, "MyStlNormal", { bg = colors.cyan, fg = colors.bg, bold = true })
+		M.highlight(0, "MyStlInsert", { bg = colors.yellow, fg = colors.bg, italic = true, bold = true })
+		M.highlight(0, "MyStlVisual", { bg = colors.pink, fg = colors.bg, italic = true })
+		M.highlight(0, "MyStlCommand", { bg = colors.red, fg = colors.bg, bold = true })
+		M.highlight(0, "MyStlReplace", { bg = colors.magenta, fg = colors.bg, bold = true })
+		M.highlight(0, "MyStlICompletion", { bg = colors.green, fg = colors.bg, bold = true })
+		M.highlight(0, "MyStlTerminal", { bg = colors.fg_dark, fg = colors.bg, bold = true, italic = true })
+		M.highlight(0, "MyStlFileType", { bg = colors.pink, fg = colors.bg, bold = true, italic = true })
+		M.highlight(0, "MyStlFileLines", { bg = colors.bg_alt, fg = colors.red, bold = true, italic = true })
+		M.highlight(0, "MyNetrwSort", { bg = colors.pink, fg = colors.bg, bold = true })
 		vim.o.laststatus = 2
 		vim.g.c_syntax_for_h = 1
 	end
-	local status_line_augroup = vim.api.nvim_create_augroup("M", { clear = true })
-	vim.api.nvim_create_autocmd({"BufEnter"}, {
+	local status_line_augroup = vim.api.nvim_create_augroup("StatusLine", { clear = true })
+	vim.api.nvim_create_autocmd({"BufEnter", "ColorScheme"}, {
 		group = status_line_augroup,
 		pattern = "*",
 		callback = function()
@@ -104,9 +119,9 @@ function M.setup()
 			else
 				vim.o.statusline = "%!v:lua.StatusLineRender(1)"
 			end
+			setup_colors()
 		end
 	})
-	setup_colors()
 end
 
 return M

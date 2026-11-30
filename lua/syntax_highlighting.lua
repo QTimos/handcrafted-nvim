@@ -1,8 +1,11 @@
-local Helpers = require("helpers")
-local M = {}
+local helpers = require("helpers")
+
+local M = {
+	os_name = helpers.SYS.os,
+}
 
 local function is_regular_file(path)
-	return Helpers.is_regular_file(path)
+	return helpers.is_regular_file(path)
 end
 local function parser_ext_for_os(os_name)
 	if os_name == "Windows" then
@@ -13,8 +16,8 @@ local function parser_ext_for_os(os_name)
 	return ".so"
 end
 local function find_archive_root(extract_root)
-	if Helpers.is_dir(Helpers.join_path(extract_root, "src"))
-		or Helpers.is_dir(Helpers.join_path(extract_root, "tree-sitter-markdown"))
+	if helpers.is_dir(helpers.join_path(extract_root, "src"))
+		or helpers.is_dir(helpers.join_path(extract_root, "tree-sitter-markdown"))
 	then
 		return extract_root
 	end
@@ -27,10 +30,10 @@ local function find_archive_root(extract_root)
 		if not name then
 			break
 		end
-		local child = Helpers.join_path(extract_root, name)
-		if entry_type == "directory" or Helpers.is_dir(child) then
-			if Helpers.is_dir(Helpers.join_path(child, "src"))
-				or Helpers.is_dir(Helpers.join_path(child, "tree-sitter-markdown"))
+		local child = helpers.join_path(extract_root, name)
+		if entry_type == "directory" or helpers.is_dir(child) then
+			if helpers.is_dir(helpers.join_path(child, "src"))
+				or helpers.is_dir(helpers.join_path(child, "tree-sitter-markdown"))
 			then
 				return child
 			end
@@ -41,9 +44,9 @@ end
 M.find_archive_root = find_archive_root
 M.parser_ext_for_os = parser_ext_for_os
 function M.build_compile_cmd(p, opts)
-	local parser_c = Helpers.join_path(opts.src_dir, "src", "parser.c")
-	local scanner_c = Helpers.join_path(opts.src_dir, "src", "scanner.c")
-	local inc_dir = Helpers.join_path(opts.src_dir, "src")
+	local parser_c = helpers.join_path(opts.src_dir, "src", "parser.c")
+	local scanner_c = helpers.join_path(opts.src_dir, "src", "scanner.c")
+	local inc_dir = helpers.join_path(opts.src_dir, "src")
 	local cmd
 	if opts.compiler_name == "cl" then
 		local stage = (opts.stage_dir or vim.fs.dirname(opts.out_lib)):gsub("/", "\\")
@@ -81,7 +84,7 @@ function M.build_compile_cmd(p, opts)
 	return cmd, nil
 end
 local function compile_ts_library(compiler_exe, compiler_name, p, src_dir, out_lib, stage_dir, on_done)
-	local parser_c = Helpers.join_path(src_dir, "src", "parser.c")
+	local parser_c = helpers.join_path(src_dir, "src", "parser.c")
 	if not is_regular_file(parser_c) then
 		on_done(false, "Missing src/parser.c in " .. src_dir)
 		return
@@ -91,7 +94,7 @@ local function compile_ts_library(compiler_exe, compiler_name, p, src_dir, out_l
 		compiler_name = compiler_name,
 		src_dir = src_dir,
 		out_lib = out_lib,
-		has_scanner = is_regular_file(Helpers.join_path(src_dir, "src", "scanner.c")),
+		has_scanner = is_regular_file(helpers.join_path(src_dir, "src", "scanner.c")),
 		stage_dir = stage_dir,
 	})
 	local ok_comp, comp_err = pcall(vim.system, cmd, { text = true, timeout = 120000, cwd = cwd }, vim.schedule_wrap(function(res)
@@ -152,8 +155,8 @@ function M.has_bundled_parser(lang)
 end
 function M.bootstrap_parser(spec_name, on_done)
 	local cb = type(on_done) == "function" and on_done or function() end
-	local p = Helpers.get_platform()
-	local guide = Helpers.manual_install_guide("tree-sitter", p)
+	local p = helpers.get_platform()
+	local guide = helpers.manual_install_guide("tree-sitter", p)
 	local spec = TS_GRAMMAR_SPECS[spec_name]
 	if not spec then
 		cb(false, "Unsupported tree-sitter grammar: " .. tostring(spec_name) .. "\n" .. guide) ---@diagnostic disable-line: redundant-parameter
@@ -184,64 +187,64 @@ function M.bootstrap_parser(spec_name, on_done)
 		end
 	end
 	local os_name = p.os
-	local compiler_exe, compiler_name = Helpers.find_c_compiler(p)
+	local compiler_exe, compiler_name = helpers.find_c_compiler(p)
 	if not compiler_exe then
 		finish(false, "No C compiler found to build tree-sitter-" .. spec_name .. ".")
 		return
 	end
-	local bin_dir = Helpers.get_bin_dir()
+	local bin_dir = helpers.get_bin_dir()
 	local ext = parser_ext_for_os(os_name)
-	local cache_root = Helpers.join_path(bin_dir, "_ts_" .. spec_name .. "_stage")
-	local archive_path = Helpers.join_path(cache_root, "tree-sitter-" .. spec_name .. ".tar.gz")
-	local extract_dir = Helpers.join_path(cache_root, "src")
-	Helpers.rm_rf(cache_root)
-	local ok_mk, mk_err = Helpers.mkdir_p(extract_dir)
+	local cache_root = helpers.join_path(bin_dir, "_ts_" .. spec_name .. "_stage")
+	local archive_path = helpers.join_path(cache_root, "tree-sitter-" .. spec_name .. ".tar.gz")
+	local extract_dir = helpers.join_path(cache_root, "src")
+	helpers.rm_rf(cache_root)
+	local ok_mk, mk_err = helpers.mkdir_p(extract_dir)
 	if not ok_mk then
 		finish(false, "Failed to create build directory: " .. tostring(mk_err))
 		return
 	end
-	Helpers.download_from_url(spec.url, {
+	helpers.download_from_url(spec.url, {
 		outpath = archive_path,
 		timeout = 120000,
 		min_size = 1024,
 		allow_loopback_http = M.hooks.allow_loopback_http or nil,
 	}, vim.schedule_wrap(function(dl_err)
 		if dl_err then
-			Helpers.rm_rf(cache_root)
+			helpers.rm_rf(cache_root)
 			finish(false, "Failed to download tree-sitter-" .. spec_name .. ": " .. tostring(dl_err))
 			return
 		end
-		Helpers.extract_archive(archive_path, extract_dir, { timeout = 120000 }, vim.schedule_wrap(function(ext_err)
+		helpers.extract_archive(archive_path, extract_dir, { timeout = 120000 }, vim.schedule_wrap(function(ext_err)
 			if ext_err then
-				Helpers.rm_rf(cache_root)
+				helpers.rm_rf(cache_root)
 				finish(false, "Failed to extract tree-sitter-" .. spec_name .. ": " .. tostring(ext_err))
 				return
 			end
 			local repo_root = find_archive_root(extract_dir)
 			if not repo_root then
-				Helpers.rm_rf(cache_root)
+				helpers.rm_rf(cache_root)
 				finish(false, "Could not locate grammar source in tree-sitter-" .. spec_name .. " archive.")
 				return
 			end
 			local function build_next(idx)
 				local target = spec.targets[idx]
 				if not target then
-					Helpers.rm_rf(cache_root)
+					helpers.rm_rf(cache_root)
 					finish(true, nil)
 					return
 				end
-				local src_dir = (target.subdir ~= "") and Helpers.join_path(repo_root, target.subdir) or repo_root
-				local staged_lib = Helpers.join_path(cache_root, target.lang .. ext)
-				local final_lib = Helpers.join_path(bin_dir, target.lang .. ext)
-				local old_lib = Helpers.join_path(bin_dir, target.lang .. ".old" .. ext)
+				local src_dir = (target.subdir ~= "") and helpers.join_path(repo_root, target.subdir) or repo_root
+				local staged_lib = helpers.join_path(cache_root, target.lang .. ext)
+				local final_lib = helpers.join_path(bin_dir, target.lang .. ext)
+				local old_lib = helpers.join_path(bin_dir, target.lang .. ".old" .. ext)
 				compile_ts_library(compiler_exe, compiler_name, p, src_dir, staged_lib, cache_root, function(ok_build, build_err)
 					if not ok_build then
-						Helpers.rm_rf(cache_root)
+						helpers.rm_rf(cache_root)
 						finish(false, build_err)
 						return
 					end
 					pcall(vim.uv.fs_unlink, old_lib)
-					if Helpers.exists(final_lib) then
+					if helpers.exists(final_lib) then
 						local ok_bak = vim.uv.fs_rename(final_lib, old_lib)
 						if not ok_bak then
 							pcall(vim.uv.fs_unlink, final_lib)
@@ -249,10 +252,10 @@ function M.bootstrap_parser(spec_name, on_done)
 					end
 					local ok_copy, copy_err = vim.uv.fs_copyfile(staged_lib, final_lib)
 					if not ok_copy then
-						if Helpers.exists(old_lib) then
+						if helpers.exists(old_lib) then
 							pcall(vim.uv.fs_rename, old_lib, final_lib)
 						end
-						Helpers.rm_rf(cache_root)
+						helpers.rm_rf(cache_root)
 						finish(false, "Failed to install " .. target.lang .. " parser: " .. tostring(copy_err))
 						return
 					end
@@ -457,16 +460,21 @@ local cached_md_inline_query = nil
 local function apply_markdown_highlights()
 	local highlight = vim.api.nvim_set_hl
 	local colors = {
-		red = "#F7768E",
-		green = "#9ECE6A",
-		yellow = "#E0AF68",
-		blue = "#7AA2F7",
-		magenta = "#BB9AF7",
-		cyan = "#7DCFFF",
-		orange = "#FFB86C",
-		grey = "#3B4261",
-		bg_alt = "#171B26",
-		pink = "#F5C2E7",
+		bg = helpers.get_hl("Normal", "bg", "#0F111A"),
+		bg_alt = helpers.get_hl("CursorLine", "bg", "#171B26"),
+		bg_dark = helpers.get_hl("NormalFloat", "bg", "#0A0C14"),
+		fg = helpers.get_hl("Normal", "fg", "#C0CAF5"),
+		fg_dark = helpers.get_hl("Comment", "fg", "#A9B1D6"),
+		grey = helpers.get_hl("LineNr", "fg", "#3B4261"),
+		red = helpers.get_hl("Error", "fg", "#F7768E"),
+		green = helpers.get_hl("String", "fg", "#9ECE6A"),
+		yellow = helpers.get_hl("DiagnosticWarn", "fg", "#E0AF68"),
+		blue = helpers.get_hl("Function", "fg", "#7AA2F7"),
+		magenta = helpers.get_hl("Keyword", "fg", "#BB9AF7"),
+		cyan = helpers.get_hl("Special", "fg", "#7DCFFF"),
+		orange = helpers.get_hl("Constant", "fg", "#FFB86C"),
+		pink = helpers.get_hl("@property", "fg", "#F5C2E7"),
+		selection = helpers.get_hl("Visual", "bg", "#2A3A5A"),
 	}
 	highlight(0, "@markup.heading.1", { fg = colors.red, bold = true })
 	highlight(0, "@markup.heading.2", { fg = colors.magenta, bold = true })
@@ -595,14 +603,13 @@ local function setup_compiled_language(group_name, lang, display_name, query_str
 		pattern = lang,
 		callback = function()
 			vim.opt_local.expandtab = true
-			local os_name = Helpers.get_os()
-			local parser = Helpers.join_path(Helpers.get_bin_dir(), lang .. parser_ext_for_os(os_name))
+			local parser = helpers.join_path(helpers.get_bin_dir(), lang .. parser_ext_for_os(M.os_name))
 			pcall(vim.treesitter.query.set, lang, "highlights", query_string)
 			local function attach_all_buffers()
 				local ok_add, add_err = M.ts_add(lang, { path = parser })
 				if not ok_add then
 					vim.notify(
-						"[Bootstrap] Cannot load " .. lang .. " parser: " .. tostring(add_err) .. "\n" .. Helpers.manual_install_guide("tree-sitter", Helpers.get_platform()),
+						"[Bootstrap] Cannot load " .. lang .. " parser: " .. tostring(add_err) .. "\n" .. helpers.manual_install_guide("tree-sitter", helpers.get_platform()),
 						vim.log.levels.WARN
 					)
 					return
@@ -651,17 +658,16 @@ local function setup_markdown_syntax()
 			pcall(vim.treesitter.query.set, "markdown", "highlights", MARKDOWN_HIGHLIGHT_QUERY)
 			pcall(vim.treesitter.query.set, "markdown", "injections", MARKDOWN_INJECTION_QUERY)
 			pcall(vim.treesitter.query.set, "markdown_inline", "highlights", MARKDOWN_INLINE_HIGHLIGHT_QUERY)
-			local os_name = Helpers.get_os()
-			local ext = parser_ext_for_os(os_name)
-			local bin_dir = Helpers.get_bin_dir()
-			local md_parser = Helpers.join_path(bin_dir, "markdown" .. ext)
-			local mdi_parser = Helpers.join_path(bin_dir, "markdown_inline" .. ext)
+			local ext = parser_ext_for_os(M.os_name)
+			local bin_dir = helpers.get_bin_dir()
+			local md_parser = helpers.join_path(bin_dir, "markdown" .. ext)
+			local mdi_parser = helpers.join_path(bin_dir, "markdown_inline" .. ext)
 			local function attach_all_markdown_buffers()
 				local ok_md, md_err = M.ts_add("markdown", { path = md_parser })
 				local ok_mdi, mdi_err = M.ts_add("markdown_inline", { path = mdi_parser })
 				if not (ok_md and ok_mdi) then
 					vim.notify(
-						"[Bootstrap] Cannot load markdown parsers: " .. tostring(md_err or mdi_err) .. "\n" .. Helpers.manual_install_guide("tree-sitter", Helpers.get_platform()),
+						"[Bootstrap] Cannot load markdown parsers: " .. tostring(md_err or mdi_err) .. "\n" .. helpers.manual_install_guide("tree-sitter", helpers.get_platform()),
 						vim.log.levels.WARN
 					)
 					return
@@ -728,7 +734,7 @@ local function setup_markdown_syntax()
 	})
 end
 function M.setup()
-	Helpers.get_bin_dir()
+	helpers.get_bin_dir()
 	local c_syntax_augroup = vim.api.nvim_create_augroup("CSyntax", { clear = true })
 	vim.api.nvim_create_autocmd("FileType", {
 		group = c_syntax_augroup,

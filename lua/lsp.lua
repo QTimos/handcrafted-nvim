@@ -1,10 +1,12 @@
-local Helpers = require("helpers")
+local helpers = require("helpers")
+
 local M = {
-	GITHUB_API = Helpers.GITHUB_API,
-	GITHUB_DL = Helpers.GITHUB_DL,
+	GITHUB_API = helpers.GITHUB_API,
+	GITHUB_DL = helpers.GITHUB_DL,
 	NODE_VERSION = "v22.14.0",
 	NODE_DIST = "https://nodejs.org/dist",
 	hooks = { fetch = nil, allow_loopback_http = false, dump_dir = nil },
+	unpack = table.unpack or unpack,  ---@diagnostic disable-line: deprecated
 }
 
 local function dl_opts(extra)
@@ -13,12 +15,12 @@ local function dl_opts(extra)
 	return extra
 end
 local function dump_install_plan(server_name, lines)
-	local dump_dir = M.hooks.dump_dir or Helpers.join_path(vim.fn.stdpath("config"), ".cmd_dumps")
-	if not Helpers.mkdir_p(dump_dir) then
+	local dump_dir = M.hooks.dump_dir or helpers.join_path(vim.fn.stdpath("config"), ".cmd_dumps")
+	if not helpers.mkdir_p(dump_dir) then
 		return
 	end
-	local current_date = Helpers.replace_char(tostring(os.date("%Y-%m-%d_%H-%M-%S")), " :", "_", "g")
-	local dump_path = Helpers.join_path(dump_dir, server_name .. "InstallPlan_" .. current_date .. ".txt")
+	local current_date = helpers.replace_char(tostring(os.date("%Y-%m-%d_%H-%M-%S")), " :", "_", "g")
+	local dump_path = helpers.join_path(dump_dir, server_name .. "InstallPlan_" .. current_date .. ".txt")
 	local content = "Cross-platform install plan for server '" .. server_name .. "':\n\t"
 		.. table.concat(lines, "\n\t") .. "\n"
 	local fh = io.open(dump_path, "w")
@@ -28,7 +30,7 @@ local function dump_install_plan(server_name, lines)
 	end
 end
 local function find_github_release_asset(repo, match_fn, cb)
-	Helpers.github_find_asset({
+	helpers.github_find_asset({
 		repos = { repo },
 		latest = true,
 		rank = match_fn,
@@ -39,7 +41,7 @@ end
 local function unsupported(what, p, hint, guide_tool)
 	local base = string.format("No prebuilt %s for %s/%s%s%s", what, tostring(p.os), tostring(p.arch or p.raw_arch),
 		p.libc == "musl" and " (musl)" or "", hint and ("; " .. hint) or "")
-	local guide = Helpers.manual_install_guide(guide_tool or what, p)
+	local guide = helpers.manual_install_guide(guide_tool or what, p)
 	return base .. (guide ~= "" and ("\n" .. guide) or "")
 end
 function M.rust_analyzer_asset(p)
@@ -139,18 +141,18 @@ local function install_from_github_release(spec, bin_dir, p, done)
 			done(false, find_err)
 			return
 		end
-		local stage_dir = Helpers.join_path(bin_dir, spec.stage_name)
-		local archive_path = Helpers.join_path(stage_dir, asset.name)
-		local extract_dir = Helpers.join_path(stage_dir, "out")
-		local dist_dir = Helpers.join_path(bin_dir, spec.dist_name)
-		local final_bin = Helpers.join_path(dist_dir, Helpers.unpack(spec.rel_bin))
+		local stage_dir = helpers.join_path(bin_dir, spec.stage_name)
+		local archive_path = helpers.join_path(stage_dir, asset.name)
+		local extract_dir = helpers.join_path(stage_dir, "out")
+		local dist_dir = helpers.join_path(bin_dir, spec.dist_name)
+		local final_bin = helpers.join_path(dist_dir, M.unpack(spec.rel_bin))
 		local function fail(msg)
-			Helpers.rm_rf(stage_dir)
+			helpers.rm_rf(stage_dir)
 			done(false, msg)
 		end
-		Helpers.rm_rf(stage_dir)
-		Helpers.mkdir_p(extract_dir)
-		Helpers.download_from_url(asset.browser_download_url, dl_opts({
+		helpers.rm_rf(stage_dir)
+		helpers.mkdir_p(extract_dir)
+		helpers.download_from_url(asset.browser_download_url, dl_opts({
 			outpath = archive_path,
 			timeout = 300000,
 			min_size = spec.min_size,
@@ -158,43 +160,43 @@ local function install_from_github_release(spec, bin_dir, p, done)
 			if dl_err then
 				return fail("Download failed: " .. tostring(dl_err))
 			end
-			Helpers.extract_archive(archive_path, extract_dir, { timeout = spec.extract_timeout }, vim.schedule_wrap(function(ext_err)
+			helpers.extract_archive(archive_path, extract_dir, { timeout = spec.extract_timeout }, vim.schedule_wrap(function(ext_err)
 				if ext_err then
 					return fail("Extraction failed: " .. tostring(ext_err))
 				end
 				if spec.place == "file" then
-					local extracted = Helpers.find_in_tree(extract_dir, spec.bin_name)
+					local extracted = helpers.find_in_tree(extract_dir, spec.bin_name)
 					for _, raw in ipairs(spec.raw_names or {}) do
-						if not extracted and Helpers.is_regular_file(Helpers.join_path(extract_dir, raw)) then
-							extracted = Helpers.join_path(extract_dir, raw)
+						if not extracted and helpers.is_regular_file(helpers.join_path(extract_dir, raw)) then
+							extracted = helpers.join_path(extract_dir, raw)
 						end
 					end
 					if not extracted then
 						return fail("Binary not found inside " .. spec.label .. " archive")
 					end
-					Helpers.rm_rf(dist_dir)
-					Helpers.mkdir_p(dist_dir)
+					helpers.rm_rf(dist_dir)
+					helpers.mkdir_p(dist_dir)
 					local ok_cp, cp_err = vim.uv.fs_copyfile(extracted, final_bin)
 					if not ok_cp then
 						return fail("Install failed: " .. tostring(cp_err))
 					end
 				else
-					local top_dir = Helpers.find_single_subdir(extract_dir)
-					local ok_mv, mv_err = Helpers.move_tree(top_dir, dist_dir)
+					local top_dir = helpers.find_single_subdir(extract_dir)
+					local ok_mv, mv_err = helpers.move_tree(top_dir, dist_dir)
 					if not ok_mv then
 						return fail("Failed to place " .. spec.label .. " files: " .. tostring(mv_err))
 					end
 				end
-				Helpers.rm_rf(stage_dir)
-				if not Helpers.is_regular_file(final_bin) then
+				helpers.rm_rf(stage_dir)
+				if not helpers.is_regular_file(final_bin) then
 					return done(false, spec.label .. " binary missing after extract")
 				end
 				if not p.is_win then
 					pcall(vim.uv.fs_chmod, final_bin, 493) -- 0755
 				end
-				Helpers.verify_binary(final_bin, { "--version" }, nil, function(ok, detail)
+				helpers.verify_binary(final_bin, { "--version" }, nil, function(ok, detail)
 					if not ok then
-						Helpers.rm_rf(dist_dir)
+						helpers.rm_rf(dist_dir)
 						done(false, spec.label .. " was installed but does not run on this system: " .. detail)
 						return
 					end
@@ -205,7 +207,7 @@ local function install_from_github_release(spec, bin_dir, p, done)
 	end)
 end
 local function install_rust_analyzer(bin_dir, done)
-	local p = Helpers.get_platform()
+	local p = helpers.get_platform()
 	local expected_name, err, triple = M.rust_analyzer_asset(p)
 	if not expected_name then
 		done(false, err)
@@ -214,7 +216,7 @@ local function install_rust_analyzer(bin_dir, done)
 	dump_install_plan("rust-analyzer", {
 		"Query GitHub API: rust-lang/rust-analyzer -> " .. expected_name,
 		"Download archive via Helpers.download_from_url",
-		"Extract via Helpers.extract_archive into " .. Helpers.join_path(bin_dir, "rust-analyzer_dist"),
+		"Extract via Helpers.extract_archive into " .. helpers.join_path(bin_dir, "rust-analyzer_dist"),
 	})
 	local bin_name = "rust-analyzer" .. p.exe
 	install_from_github_release({
@@ -232,7 +234,7 @@ local function install_rust_analyzer(bin_dir, done)
 	}, bin_dir, p, done)
 end
 local function install_clangd(bin_dir, done)
-	local p = Helpers.get_platform()
+	local p = helpers.get_platform()
 	local rank, err = M.clangd_ranker(p)
 	if not rank then
 		done(false, err)
@@ -241,7 +243,7 @@ local function install_clangd(bin_dir, done)
 	dump_install_plan("clangd", {
 		"Query GitHub API: clangd/clangd (os=" .. p.os .. ", arch=" .. tostring(p.arch) .. ")",
 		"Download zip archive via Helpers.download_from_url",
-		"Extract via Helpers.extract_archive into " .. Helpers.join_path(bin_dir, "clangd_dist"),
+		"Extract via Helpers.extract_archive into " .. helpers.join_path(bin_dir, "clangd_dist"),
 	})
 	install_from_github_release({
 		label = "clangd",
@@ -257,7 +259,7 @@ local function install_clangd(bin_dir, done)
 	}, bin_dir, p, done)
 end
 local function install_lua_ls(bin_dir, done)
-	local p = Helpers.get_platform()
+	local p = helpers.get_platform()
 	local suffix, err = M.lua_ls_suffix(p)
 	if not suffix then
 		done(false, err)
@@ -266,7 +268,7 @@ local function install_lua_ls(bin_dir, done)
 	dump_install_plan("lua_ls", {
 		"Query GitHub API: LuaLS/lua-language-server (*" .. suffix .. ")",
 		"Download prebuilt archive via Helpers.download_from_url",
-		"Extract via Helpers.extract_archive into " .. Helpers.join_path(bin_dir, "lua-language-server-dist"),
+		"Extract via Helpers.extract_archive into " .. helpers.join_path(bin_dir, "lua-language-server-dist"),
 	})
 	install_from_github_release({
 		label = "lua-language-server",
@@ -282,13 +284,13 @@ local function install_lua_ls(bin_dir, done)
 	}, bin_dir, p, done)
 end
 local function install_gopls(bin_dir, done)
-	local p = Helpers.get_platform()
+	local p = helpers.get_platform()
 	local go_exe = vim.fn.exepath("go")
 	if go_exe == "" or vim.fn.executable(go_exe) == 0 then
 		done(false, "Go toolchain ('go') not found on PATH.")
 		return
 	end
-	local final_bin = Helpers.join_path(bin_dir, "gopls" .. p.exe)
+	local final_bin = helpers.join_path(bin_dir, "gopls" .. p.exe)
 	dump_install_plan("gopls", {
 		"Run: " .. go_exe .. " install golang.org/x/tools/gopls@latest (with GOBIN=" .. bin_dir .. ")",
 	})
@@ -297,7 +299,7 @@ local function install_gopls(bin_dir, done)
 		text = true,
 		timeout = 300000,
 	}, vim.schedule_wrap(function(res)
-		if res.code ~= 0 or not Helpers.is_regular_file(final_bin) then
+		if res.code ~= 0 or not helpers.is_regular_file(final_bin) then
 			done(false, "go install failed (" .. tostring(res.code) .. "): " .. vim.trim(res.stderr or ""))
 			return
 		end
@@ -308,30 +310,30 @@ local function install_gopls(bin_dir, done)
 	end
 end
 local function node_dist_dir(bin_dir)
-	return Helpers.join_path(bin_dir, "node_dist")
+	return helpers.join_path(bin_dir, "node_dist")
 end
 local function bundled_node_bin_dir(bin_dir, p)
 	local d = node_dist_dir(bin_dir)
-	return p.is_win and d or Helpers.join_path(d, "bin")
+	return p.is_win and d or helpers.join_path(d, "bin")
 end
 local function bundled_node_exe(bin_dir, p)
-	local exe = Helpers.join_path(bundled_node_bin_dir(bin_dir, p), p.is_win and "node.exe" or "node")
-	return Helpers.is_regular_file(exe) and exe or nil
+	local exe = helpers.join_path(bundled_node_bin_dir(bin_dir, p), p.is_win and "node.exe" or "node")
+	return helpers.is_regular_file(exe) and exe or nil
 end
 local function pyright_entry(bin_dir)
-	return Helpers.join_path(bin_dir, "node_modules", "pyright", "langserver.index.js")
+	return helpers.join_path(bin_dir, "node_modules", "pyright", "langserver.index.js")
 end
 local function pyright_shim(bin_dir, p)
-	return Helpers.join_path(bin_dir, "node_modules", ".bin", p.is_win and "pyright-langserver.cmd" or "pyright-langserver")
+	return helpers.join_path(bin_dir, "node_modules", ".bin", p.is_win and "pyright-langserver.cmd" or "pyright-langserver")
 end
 local function install_pyright(bin_dir, done)
-	local p = Helpers.get_platform()
+	local p = helpers.get_platform()
 	local npm_exe = vim.fn.exepath(p.is_win and "npm.cmd" or "npm")
 	if npm_exe == "" then
 		npm_exe = vim.fn.exepath("npm")
 	end
 	local function run_npm_install(npm_bin, node_bin_dir)
-		local env = node_bin_dir and Helpers.env_prepend_path(node_bin_dir) or nil
+		local env = node_bin_dir and helpers.env_prepend_path(node_bin_dir) or nil
 		local ok_sp, sp_err = pcall(
 			vim.system,
 			{ npm_bin, "install", "--no-save", "--no-audit", "--no-fund", "--prefix", bin_dir, "pyright" },
@@ -341,7 +343,7 @@ local function install_pyright(bin_dir, done)
 					done(false, "npm install pyright failed: " .. vim.trim(res.stderr or ""))
 					return
 				end
-				if not (Helpers.is_regular_file(pyright_entry(bin_dir)) or Helpers.is_regular_file(pyright_shim(bin_dir, p))) then
+				if not (helpers.is_regular_file(pyright_entry(bin_dir)) or helpers.is_regular_file(pyright_shim(bin_dir, p))) then
 					done(false, "pyright-langserver not found after npm install")
 					return
 				end
@@ -356,7 +358,7 @@ local function install_pyright(bin_dir, done)
 		dump_install_plan("pyright", {
 			"Use system npm: " .. npm_exe .. " install --no-save --prefix " .. bin_dir .. " pyright",
 		})
-		run_npm_install(Helpers.norm_path(npm_exe), nil)
+		run_npm_install(helpers.norm_path(npm_exe), nil)
 		return
 	end
 	local target, terr = M.node_target(p)
@@ -364,43 +366,43 @@ local function install_pyright(bin_dir, done)
 		done(false, terr)
 		return
 	end
-	local stage_dir = Helpers.join_path(bin_dir, "_node_stage")
-	local archive_path = Helpers.join_path(stage_dir, target.folder .. target.ext)
-	local extract_dir = Helpers.join_path(stage_dir, "out")
+	local stage_dir = helpers.join_path(bin_dir, "_node_stage")
+	local archive_path = helpers.join_path(stage_dir, target.folder .. target.ext)
+	local extract_dir = helpers.join_path(stage_dir, "out")
 	dump_install_plan("pyright", {
 		"Download Node.js runtime: " .. target.url,
 		"Extract via Helpers.extract_archive, keep in " .. node_dist_dir(bin_dir),
 		"Install pyright into " .. bin_dir .. " using bundled npm",
 	})
-	Helpers.rm_rf(stage_dir)
-	Helpers.mkdir_p(extract_dir)
-	Helpers.download_from_url(target.url, dl_opts({
+	helpers.rm_rf(stage_dir)
+	helpers.mkdir_p(extract_dir)
+	helpers.download_from_url(target.url, dl_opts({
 		outpath = archive_path,
 		timeout = 300000,
 		min_size = 1024 * 1024 * 5,
 	}), vim.schedule_wrap(function(dl_err)
 		if dl_err then
-			Helpers.rm_rf(stage_dir)
+			helpers.rm_rf(stage_dir)
 			done(false, "Failed to download Node.js: " .. tostring(dl_err))
 			return
 		end
-		Helpers.extract_archive(archive_path, extract_dir, { timeout = 180000 }, vim.schedule_wrap(function(ext_err)
+		helpers.extract_archive(archive_path, extract_dir, { timeout = 180000 }, vim.schedule_wrap(function(ext_err)
 			if ext_err then
-				Helpers.rm_rf(stage_dir)
+				helpers.rm_rf(stage_dir)
 				done(false, "Failed to extract Node.js: " .. tostring(ext_err))
 				return
 			end
-			local top_dir = Helpers.find_single_subdir(extract_dir)
-			local ok_mv, mv_err = Helpers.move_tree(top_dir, node_dist_dir(bin_dir))
-			Helpers.rm_rf(stage_dir)
+			local top_dir = helpers.find_single_subdir(extract_dir)
+			local ok_mv, mv_err = helpers.move_tree(top_dir, node_dist_dir(bin_dir))
+			helpers.rm_rf(stage_dir)
 			if not ok_mv then
 				done(false, "Failed to place Node.js: " .. tostring(mv_err))
 				return
 			end
 			local node_bin_dir = bundled_node_bin_dir(bin_dir, p)
-			local bundled_npm = Helpers.join_path(node_bin_dir, p.is_win and "npm.cmd" or "npm")
-			if not Helpers.is_regular_file(bundled_npm) or not bundled_node_exe(bin_dir, p) then
-				Helpers.rm_rf(node_dist_dir(bin_dir))
+			local bundled_npm = helpers.join_path(node_bin_dir, p.is_win and "npm.cmd" or "npm")
+			if not helpers.is_regular_file(bundled_npm) or not bundled_node_exe(bin_dir, p) then
+				helpers.rm_rf(node_dist_dir(bin_dir))
 				done(false, "node/npm not found inside extracted Node.js archive")
 				return
 			end
@@ -409,20 +411,20 @@ local function install_pyright(bin_dir, done)
 	end))
 end
 function M.build_servers_table()
-	local bin_dir = Helpers.get_bin_dir()
-	local p = Helpers.get_platform()
-	local ra_local = Helpers.join_path(bin_dir, "rust-analyzer_dist", "rust-analyzer" .. p.exe)
-	local clangd_local = Helpers.join_path(bin_dir, "clangd_dist", "bin", "clangd" .. p.exe)
-	local gopls_local = Helpers.join_path(bin_dir, "gopls" .. p.exe)
-	local luals_local = Helpers.join_path(bin_dir, "lua-language-server-dist", "bin", "lua-language-server" .. p.exe)
+	local bin_dir = helpers.get_bin_dir()
+	local p = helpers.get_platform()
+	local ra_local = helpers.join_path(bin_dir, "rust-analyzer_dist", "rust-analyzer" .. p.exe)
+	local clangd_local = helpers.join_path(bin_dir, "clangd_dist", "bin", "clangd" .. p.exe)
+	local gopls_local = helpers.join_path(bin_dir, "gopls" .. p.exe)
+	local luals_local = helpers.join_path(bin_dir, "lua-language-server-dist", "bin", "lua-language-server" .. p.exe)
 	local function resolve_cmd(local_bin, sys_name, extra_args)
 		local exe = nil
-		if Helpers.is_executable_file(local_bin) then
+		if helpers.is_executable_file(local_bin) then
 			exe = local_bin
 		else
 			local sys = vim.fn.exepath(sys_name)
 			if sys ~= "" and vim.fn.executable(sys) == 1 then
-				exe = Helpers.norm_path(sys)
+				exe = helpers.norm_path(sys)
 			end
 		end
 		if not exe then
@@ -439,23 +441,23 @@ function M.build_servers_table()
 			name = "pyright",
 			get_cmd = function()
 				local entry = pyright_entry(bin_dir)
-				if Helpers.is_regular_file(entry) then
+				if helpers.is_regular_file(entry) then
 					local node = bundled_node_exe(bin_dir, p)
 					if not node then
 						local sys_node = vim.fn.exepath("node")
-						node = (sys_node ~= "" and vim.fn.executable(sys_node) == 1) and Helpers.norm_path(sys_node) or nil
+						node = (sys_node ~= "" and vim.fn.executable(sys_node) == 1) and helpers.norm_path(sys_node) or nil
 					end
 					if node then
 						return { node, entry, "--stdio" }
 					end
 				end
 				local shim = pyright_shim(bin_dir, p)
-				if Helpers.is_executable_file(shim) and (bundled_node_exe(bin_dir, p) or vim.fn.executable("node") == 1) then
+				if helpers.is_executable_file(shim) and (bundled_node_exe(bin_dir, p) or vim.fn.executable("node") == 1) then
 					return { shim, "--stdio" }
 				end
 				local sys = vim.fn.exepath("pyright-langserver")
 				if sys ~= "" and vim.fn.executable(sys) == 1 then
-					return { Helpers.norm_path(sys), "--stdio" }
+					return { helpers.norm_path(sys), "--stdio" }
 				end
 				return nil
 			end,
@@ -525,9 +527,9 @@ function M.start_for_buffer(server, cmd, bufnr)
 		return
 	end
 	local buf_name = vim.api.nvim_buf_get_name(bufnr)
-	local fallback_dir = (buf_name ~= "" and Helpers.is_dir(vim.fs.dirname(buf_name)))
-		and Helpers.norm_path(vim.fs.dirname(buf_name))
-		or Helpers.norm_path(vim.fn.getcwd())
+	local fallback_dir = (buf_name ~= "" and helpers.is_dir(vim.fs.dirname(buf_name)))
+		and helpers.norm_path(vim.fs.dirname(buf_name))
+		or helpers.norm_path(vim.fn.getcwd())
 	local root_dir = vim.fs.root(bufnr, server.root_markers) or fallback_dir
 	vim.lsp.start({
 		name = server.name,
@@ -542,10 +544,10 @@ function M.bootstrap_and_start(server, bufnr)
 		M.start_for_buffer(server, existing_cmd, bufnr)
 		return
 	end
-	local p = Helpers.get_platform()
+	local p = helpers.get_platform()
 	if not server.install then
 		vim.notify(
-			"[Bootstrap] " .. server.name .. " not found and has no auto-install.\n" .. Helpers.manual_install_guide(server.name, p),
+			"[Bootstrap] " .. server.name .. " not found and has no auto-install.\n" .. helpers.manual_install_guide(server.name, p),
 			vim.log.levels.WARN
 		)
 		return
@@ -559,13 +561,13 @@ function M.bootstrap_and_start(server, bufnr)
 	end
 	installing_servers[server.name] = true
 	server_waiters[server.name] = { bufnr }
-	local bin_dir = Helpers.get_bin_dir()
-	Helpers.with_job_progress("[Bootstrap] Installing " .. server.name, function(done)
+	local bin_dir = helpers.get_bin_dir()
+	helpers.with_job_progress("[Bootstrap] Installing " .. server.name, function(done)
 		server.install(bin_dir, function(ok, err)
 			installing_servers[server.name] = false
 			local waiters = server_waiters[server.name] or {}
 			server_waiters[server.name] = {}
-			local guide = Helpers.manual_install_guide(server.name, p)
+			local guide = helpers.manual_install_guide(server.name, p)
 			if ok then
 				local cmd = server.get_cmd()
 				if cmd then
@@ -587,8 +589,8 @@ function M.bootstrap_and_start(server, bufnr)
 	end)
 end
 function M.setup()
-	local bin_dir = Helpers.get_bin_dir()
-	Helpers.ensure_on_path(bin_dir)
+	local bin_dir = helpers.get_bin_dir()
+	helpers.ensure_on_path(bin_dir)
 	local servers = M.build_servers_table()
 	local lsp_augroup = vim.api.nvim_create_augroup("LSPBootstrap", { clear = true })
 	vim.api.nvim_create_autocmd("FileType", {

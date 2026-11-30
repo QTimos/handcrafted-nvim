@@ -32,9 +32,8 @@ local M = {
 		tex = { left = "%",  right = "%"  },
 		lisp = { left = ";;", right = ";;" },
 	},
+	unpack = table.unpack or unpack,  ---@diagnostic disable-line: deprecated
 }
-
-local unpack = table.unpack or unpack  ---@diagnostic disable-line: deprecated
 function M.get_comment_delims(bufnr, file_name)
 	local ft = vim.bo[bufnr].filetype
 	local pair = (ft and ft ~= "") and M.comments[ft] or nil
@@ -143,9 +142,9 @@ function M.has_header(bufnr)
 	local mail_line = vim.fn.getbufline(bufnr, 6)
 	local created_line = vim.fn.getbufline(bufnr, 8)
 	local updated_line = vim.fn.getbufline(bufnr, 9)
-	local m = unpack(mail_line)
-	local c = unpack(created_line)
-	local u = unpack(updated_line)
+	local m = M.unpack(mail_line)
+	local c = M.unpack(created_line)
+	local u = M.unpack(updated_line)
 	return (m and m:find("By:", 1, true) ~= nil)
 		and (c and c:find("Created:", 1, true) ~= nil)
 		and (u and u:find("Updated:", 1, true) ~= nil)
@@ -214,9 +213,9 @@ function M.insert_or_update()
 	vim.api.nvim_buf_set_lines(bufnr, 0, 0, false, lines)
 end
 function M.setup()
-	local ft_header_augroup = vim.api.nvim_create_augroup("Header42AutoUpdate", { clear = true })
+	local header42_group = vim.api.nvim_create_augroup("Header42AutoUpdate", { clear = true })
 	vim.api.nvim_create_autocmd("BufWritePre", {
-		group = ft_header_augroup,
+		group = header42_group,
 		pattern = "*",
 		callback = function(args)
 			M.update(args.buf, false)

@@ -18,24 +18,25 @@ local M = {
 		selection = "#2A3A5A",
 	}
 }
-
 function M.color_scheme()
 	vim.cmd("highlight clear")
-	vim.cmd("syntax reset")
+	if vim.fn.exists("syntax_on") then
+		vim.cmd("syntax reset")
+	end
 	vim.o.termguicolors = true
 	vim.g.colors_name = "midnightnexus"
 
 	-- Terminal
-	vim.g.terminal_color_0  = M.colors.bg
-	vim.g.terminal_color_1  = M.colors.red
-	vim.g.terminal_color_2  = M.colors.green
-	vim.g.terminal_color_3  = M.colors.yellow
-	vim.g.terminal_color_4  = M.colors.blue
-	vim.g.terminal_color_5  = M.colors.magenta
-	vim.g.terminal_color_6  = M.colors.cyan
-	vim.g.terminal_color_7  = M.colors.fg
-	vim.g.terminal_color_8  = M.colors.grey
-	vim.g.terminal_color_9  = M.colors.red
+	vim.g.terminal_color_0 = M.colors.bg
+	vim.g.terminal_color_1 = M.colors.red
+	vim.g.terminal_color_2 = M.colors.green
+	vim.g.terminal_color_3 = M.colors.yellow
+	vim.g.terminal_color_4 = M.colors.blue
+	vim.g.terminal_color_5 = M.colors.magenta
+	vim.g.terminal_color_6 = M.colors.cyan
+	vim.g.terminal_color_7 = M.colors.fg
+	vim.g.terminal_color_8 = M.colors.grey
+	vim.g.terminal_color_9 = M.colors.red
 	vim.g.terminal_color_10 = M.colors.green
 	vim.g.terminal_color_11 = M.colors.yellow
 	vim.g.terminal_color_12 = M.colors.blue
@@ -116,7 +117,7 @@ function M.color_scheme()
 	M.highlight(0, "ErrorMsg", { fg = M.colors.red, bold = true, })
 	M.highlight(0, "WarningMsg", { fg = M.colors.yellow, })
 	M.highlight(0, "MoreMsg", { fg = M.colors.green, })
-	M.highlight(0, "Question", { fg = M.colors.blue, })
+	M.highlight(0, "Question", { fg = M.colors.magenta, })
 	M.highlight(0, "ModeMsg", { fg = M.colors.magenta, })
 	M.highlight(0, "Todo", { fg = M.colors.yellow, bold = true, })
 
@@ -244,36 +245,36 @@ function M.color_scheme()
 	M.highlight(0, "markdownBlockquote", { fg = M.colors.grey, italic = true })
 
 	-- Vim
-	M.highlight(0, "vimCommand", { fg = "#BB9AF7", bold = true })
-	M.highlight(0, "vimVar", { fg = "#7DCFFF" })
-	M.highlight(0, "vimFunctionScope", { fg = "#7DCFFF", bold = true })
-	M.highlight(0, "vimVarScope", { fg = "#7DCFFF", bold = true })
-	M.highlight(0, "vimDefName", { fg = "#7AA2F7" })
-	M.highlight(0, "vim9UserFunc", { fg = "#7AA2F7" })
-	M.highlight(0, "vimFuncName", { fg = "#F5C2E7" })
-	M.highlight(0, "vimFunction", { fg = "#F5C2E7" })
-	M.highlight(0, "vimFuncParam", { fg = "#F5C2E7" })
-	M.highlight(0, "vimComment", { fg = "#3B4261", italic = true })
-	M.highlight(0, "vimLet", { fg = "#E0AF68" })
-	M.highlight(0, "vimFBVar", { fg = "#E0AF68" })
-	M.highlight(0, "vimHiGroup", { fg = "#E0AF68" })
-	M.highlight(0, "vimHiGuiFgBg", { fg = "#7AA2F7" })
-	M.highlight(0, "vimHiGui", { fg = "#7AA2F7" })
-	M.highlight(0, "vimHiKeyList", { fg = "#BB9AF7" })
-	M.highlight(0, "vimHiGuiRgb", { fg = "#9ECE6A" })
-	M.highlight(0, "vimHiAttrib", { fg = "#9ECE6A" })
-	M.highlight(0, "vimOptionVarName", { fg = "#9ECE6A" })
-	M.highlight(0, "vimOptionVar", { fg = "#9ECE6A", bold = true })
-	M.highlight(0, "vimHiCTerm", { fg = "#7AA2F7" })
-	M.highlight(0, "CursorIM", { fg = "#0F111A", bg = "#F5C2E7" })
-	M.highlight(0, "ToolbarLine", { bg = "#171B26" })
-	M.highlight(0, "ToolbarButton", { fg = "#C0CAF5", bg = "#3B4261", bold = true })
-	M.highlight(0, "StatusLineTerm", { fg = "#C0CAF5", bg = "#171B26" })
-	M.highlight(0, "StatusLineTermNC", { fg = "#3B4261", bg = "#0F111A" })
-	M.highlight(0, "SpellBad", { undercurl = true, sp = "#F7768E" })
-	M.highlight(0, "SpellCap", { undercurl = true, sp = "#E0AF68" })
-	M.highlight(0, "SpellRare", { undercurl = true, sp = "#7DCFFF" })
-	M.highlight(0, "SpellLocal", { undercurl = true, sp = "#9ECE6A" })
+	M.highlight(0, "vimCommand", { fg = M.colors.magenta, bold = true })
+	M.highlight(0, "vimVar", { fg = M.colors.cyan })
+	M.highlight(0, "vimFunctionScope", { fg = M.colors.cyan, bold = true })
+	M.highlight(0, "vimVarScope", { fg = M.colors.cyan, bold = true })
+	M.highlight(0, "vimDefName", { fg = M.colors.blue })
+	M.highlight(0, "vim9UserFunc", { fg = M.colors.blue })
+	M.highlight(0, "vimFuncName", { fg = M.colors.pink })
+	M.highlight(0, "vimFunction", { fg = M.colors.pink })
+	M.highlight(0, "vimFuncParam", { fg = M.colors.pink })
+	M.highlight(0, "vimComment", { fg = M.colors.grey, italic = true })
+	M.highlight(0, "vimLet", { fg = M.colors.yellow })
+	M.highlight(0, "vimFBVar", { fg = M.colors.yellow })
+	M.highlight(0, "vimHiGroup", { fg = M.colors.yellow })
+	M.highlight(0, "vimHiGuiFgBg", { fg = M.colors.blue })
+	M.highlight(0, "vimHiGui", { fg = M.colors.blue })
+	M.highlight(0, "vimHiKeyList", { fg = M.colors.magenta })
+	M.highlight(0, "vimHiGuiRgb", { fg = M.colors.green })
+	M.highlight(0, "vimHiAttrib", { fg = M.colors.green })
+	M.highlight(0, "vimOptionVarName", { fg = M.colors.green })
+	M.highlight(0, "vimOptionVar", { fg = M.colors.green, bold = true })
+	M.highlight(0, "vimHiCTerm", { fg = M.colors.blue })
+	M.highlight(0, "CursorIM", { fg = M.colors.bg, bg = M.colors.pink })
+	M.highlight(0, "ToolbarLine", { bg = M.colors.bg_alt })
+	M.highlight(0, "ToolbarButton", { fg = M.colors.fg, bg = M.colors.grey, bold = true })
+	M.highlight(0, "StatusLineTerm", { fg = M.colors.fg, bg = M.colors.bg_alt })
+	M.highlight(0, "StatusLineTermNC", { fg = M.colors.grey, bg = M.colors.bg })
+	M.highlight(0, "SpellBad", { undercurl = true, sp = M.colors.red })
+	M.highlight(0, "SpellCap", { undercurl = true, sp = M.colors.yellow })
+	M.highlight(0, "SpellRare", { undercurl = true, sp = M.colors.cyan })
+	M.highlight(0, "SpellLocal", { undercurl = true, sp = M.colors.green })
 
 	-- Misc
 	M.highlight(0, "WinBar", { fg = M.colors.fg, bg = M.colors.bg })
@@ -290,11 +291,21 @@ function M.color_scheme()
 	M.highlight(0, "TermCursor", { fg = M.colors.bg, bg = M.colors.green })
 
 	-- Netrw
-	M.highlight(0, "NetrwConnector", { fg = M.colors.blue })
+	M.highlight(0, "NetrwSize", { fg = M.colors.yellow })
+	M.highlight(0, "NetrwConnector", { fg = M.colors.blue, link = "Comment", default = true })
 	M.highlight(0, "netrwDir", { fg = M.colors.cyan, bold = true })
 	M.highlight(0, "netrwExe", { fg = M.colors.red })
 	M.highlight(0, "netrwSymLink", { fg = M.colors.magenta, italic = true })
 	M.highlight(0, "netrwClassify", { fg = M.colors.grey })
+	vim.api.nvim_exec_autocmds("ColorScheme", {
+		modeline = false
+	})
+end
+function M.setup()
+	vim.api.nvim_create_user_command("MidnightNexus", function()
+		M.color_scheme()
+	end, {})
+	M.color_scheme()
 end
 
 return M

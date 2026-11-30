@@ -1,4 +1,5 @@
-local Helpers = require("helpers")
+local helpers = require("helpers")
+
 local M = {}
 
 local IMAGEMAGICK_REPOS = {
@@ -6,11 +7,11 @@ local IMAGEMAGICK_REPOS = {
 	"ImageMagick/Dependencies",
 }
 local function has_imagemagick(bin_dir)
-	local local_magick = Helpers.join_path(bin_dir, "magick" .. (Helpers.is_windows_host() and ".exe" or ""))
+	local local_magick = helpers.join_path(bin_dir, "magick" .. (helpers.is_windows_host() and ".exe" or ""))
 	return vim.fn.executable("magick") == 1
 		or vim.fn.executable("convert") == 1
-		or Helpers.is_executable_file(local_magick)
-		or Helpers.is_executable_file(Helpers.join_path(bin_dir, "magick"))
+		or helpers.is_executable_file(local_magick)
+		or helpers.is_executable_file(helpers.join_path(bin_dir, "magick"))
 end
 function M.imagemagick_asset_ranker(p)
 	if not p or p.is_win then
@@ -70,16 +71,16 @@ function M.imagemagick_asset_ranker(p)
 	return nil, string.format("Unsupported OS for ImageMagick bootstrap: %s", tostring(p.os))
 end
 local function notify_pkg_fallback(plat)
-	local p = plat or Helpers.get_platform()
-	local guide = Helpers.manual_install_guide("imagemagick", p)
+	local p = plat or helpers.get_platform()
+	local guide = helpers.manual_install_guide("imagemagick", p)
 	vim.notify("[Bootstrap] ImageMagick not found (needed for non-PNG images).\n" .. guide, vim.log.levels.WARN)
 end
 local function install_from_github(plat, bin_dir, rank_asset)
-	local local_magick = Helpers.join_path(bin_dir, "magick")
-	local stage_dir = Helpers.join_path(vim.fn.stdpath("cache"), "_magick_stage")
-	local guide = Helpers.manual_install_guide("imagemagick", plat)
-	Helpers.with_job_progress("[Bootstrap] ImageMagick", function(done)
-		Helpers.github_find_asset({
+	local local_magick = helpers.join_path(bin_dir, "magick")
+	local stage_dir = helpers.join_path(vim.fn.stdpath("cache"), "_magick_stage")
+	local guide = helpers.manual_install_guide("imagemagick", plat)
+	helpers.with_job_progress("[Bootstrap] ImageMagick", function(done)
+		helpers.github_find_asset({
 			repos = IMAGEMAGICK_REPOS,
 			latest = true,
 			rank = rank_asset,
@@ -93,20 +94,20 @@ local function install_from_github(plat, bin_dir, rank_asset)
 			end
 			local function finalize_binary(candidate_exe, cleanup_dir)
 				pcall(vim.uv.fs_chmod, candidate_exe, 493) -- 0755
-				Helpers.verify_binary(candidate_exe, { "--version" }, { expect = "ImageMagick" }, function(ok, ver_err)
+				helpers.verify_binary(candidate_exe, { "--version" }, { expect = "ImageMagick" }, function(ok, ver_err)
 					if ok then
 						done("[Bootstrap] ImageMagick installed successfully!")
 					else
 						if cleanup_dir then
-							Helpers.rm_rf(cleanup_dir)
+							helpers.rm_rf(cleanup_dir)
 						end
-						Helpers.rm_rf(local_magick)
+						helpers.rm_rf(local_magick)
 						done("[Bootstrap] ImageMagick binary unusable (" .. tostring(ver_err) .. ").\n" .. guide, vim.log.levels.WARN)
 					end
 				end)
 			end
 			if plat.is_linux and (asset and asset.name or url):lower():match("%.appimage$") then
-				Helpers.download_from_url(url, { outpath = local_magick, timeout = 60000 }, function(dl_err)
+				helpers.download_from_url(url, { outpath = local_magick, timeout = 60000 }, function(dl_err)
 					if dl_err then
 						return done("[Bootstrap] ImageMagick download failed: " .. tostring(dl_err) .. "\n" .. guide, vim.log.levels.ERROR)
 					end
@@ -114,35 +115,35 @@ local function install_from_github(plat, bin_dir, rank_asset)
 				end)
 				return
 			end
-			Helpers.rm_rf(stage_dir)
-			Helpers.mkdir_p(stage_dir)
+			helpers.rm_rf(stage_dir)
+			helpers.mkdir_p(stage_dir)
 			local dl_name = (asset and asset.name) or "magick_archive.tar.gz"
-			local archive_path = Helpers.join_path(stage_dir, dl_name)
-			local extract_dir = Helpers.join_path(stage_dir, "out")
-			Helpers.mkdir_p(extract_dir)
-			Helpers.download_from_url(url, { outpath = archive_path, timeout = 120000 }, function(dl_err)
+			local archive_path = helpers.join_path(stage_dir, dl_name)
+			local extract_dir = helpers.join_path(stage_dir, "out")
+			helpers.mkdir_p(extract_dir)
+			helpers.download_from_url(url, { outpath = archive_path, timeout = 120000 }, function(dl_err)
 				if dl_err then
-					Helpers.rm_rf(stage_dir)
+					helpers.rm_rf(stage_dir)
 					return done("[Bootstrap] ImageMagick download failed: " .. tostring(dl_err) .. "\n" .. guide, vim.log.levels.WARN)
 				end
-				Helpers.extract_archive(archive_path, extract_dir, { timeout = 120000 }, function(ext_err)
+				helpers.extract_archive(archive_path, extract_dir, { timeout = 120000 }, function(ext_err)
 					if ext_err then
-						Helpers.rm_rf(stage_dir)
+						helpers.rm_rf(stage_dir)
 						return done("[Bootstrap] ImageMagick extract failed: " .. tostring(ext_err) .. "\n" .. guide, vim.log.levels.WARN)
 					end
-					local extracted_bin = Helpers.find_in_tree(extract_dir, "magick")
-						or Helpers.find_in_tree(extract_dir, "convert")
+					local extracted_bin = helpers.find_in_tree(extract_dir, "magick")
+						or helpers.find_in_tree(extract_dir, "convert")
 					if not extracted_bin then
-						Helpers.rm_rf(stage_dir)
+						helpers.rm_rf(stage_dir)
 						return done("[Bootstrap] No magick/convert binary found in archive.\n" .. guide, vim.log.levels.WARN)
 					end
-					local bundle_dir = Helpers.join_path(bin_dir, "imagemagick_dist")
-					local top_dir = Helpers.find_single_subdir(extract_dir)
-					Helpers.rm_rf(bundle_dir)
-					if Helpers.move_tree(top_dir, bundle_dir) then
-						local bundled_bin = Helpers.find_in_tree(bundle_dir, "magick")
-							or Helpers.find_in_tree(bundle_dir, "convert")
-						Helpers.rm_rf(stage_dir)
+					local bundle_dir = helpers.join_path(bin_dir, "imagemagick_dist")
+					local top_dir = helpers.find_single_subdir(extract_dir)
+					helpers.rm_rf(bundle_dir)
+					if helpers.move_tree(top_dir, bundle_dir) then
+						local bundled_bin = helpers.find_in_tree(bundle_dir, "magick")
+							or helpers.find_in_tree(bundle_dir, "convert")
+						helpers.rm_rf(stage_dir)
 						if bundled_bin then
 							pcall(vim.uv.fs_chmod, bundled_bin, 493) -- 0755
 							pcall(vim.uv.fs_unlink, local_magick)
@@ -153,10 +154,10 @@ local function install_from_github(plat, bin_dir, rank_asset)
 							return
 						end
 					end
-					Helpers.rm_rf(bundle_dir)
+					helpers.rm_rf(bundle_dir)
 					pcall(vim.uv.fs_unlink, local_magick)
 					local ok_cp, cp_err = vim.uv.fs_copyfile(extracted_bin, local_magick)
-					Helpers.rm_rf(stage_dir)
+					helpers.rm_rf(stage_dir)
 					if not ok_cp then
 						return done("[Bootstrap] Failed to place ImageMagick binary: " .. tostring(cp_err) .. "\n" .. guide, vim.log.levels.WARN)
 					end
@@ -170,15 +171,15 @@ local function ensure_imagemagick(bin_dir)
 	if has_imagemagick(bin_dir) then
 		return true
 	end
-	local plat = Helpers.get_platform()
+	local plat = helpers.get_platform()
 	local rank_asset = M.imagemagick_asset_ranker(plat)
 	if not rank_asset then
 		notify_pkg_fallback(plat)
 		return false
 	end
 	if plat.is_mac and vim.fn.executable("brew") == 1 then
-		Helpers.with_job_progress("[Bootstrap] ImageMagick (brew)", function(done)
-			local ok_sp, sp_err = pcall(vim.system, { "brew", "install", "imagemagick" }, {
+		helpers.with_job_progress("[Bootstrap] ImageMagick (brew)", function(done)
+			local ok_sp, sp_err = pcall(vim.system, { "brew", "install", "imagemagick" }, { ---@diagnostic disable-line: unused-local
 				text = true,
 				timeout = 300000,
 			}, vim.schedule_wrap(function(res)
@@ -199,11 +200,11 @@ local function ensure_imagemagick(bin_dir)
 	return false
 end
 function M.setup()
-	if Helpers.is_windows_host() then
+	if helpers.is_windows_host() then
 		return
 	end
-	local bin_dir = Helpers.get_bin_dir()
-	Helpers.ensure_on_path(bin_dir)
+	local bin_dir = helpers.get_bin_dir()
+	helpers.ensure_on_path(bin_dir)
 	vim.schedule(function()
 		ensure_imagemagick(bin_dir)
 	end)
@@ -221,8 +222,8 @@ function M.setup()
 	local next_id = 1
 	local transmitted = {}
 	local pending_downloads = {}
-	local cache_dir = Helpers.join_path(vim.fn.stdpath("cache"), "markdown_images")
-	Helpers.mkdir_p(cache_dir)
+	local cache_dir = helpers.join_path(vim.fn.stdpath("cache"), "markdown_images")
+	helpers.mkdir_p(cache_dir)
 	local function ensure_hl(id)
 		local name = "KittyImg" .. id
 		if vim.fn.hlexists(name) == 0 then
@@ -242,23 +243,23 @@ function M.setup()
 		local ext = clean_url:match("%.([%w]+)$")
 		if not ext or #ext > 4 then ext = "png" end
 		local hash = vim.fn.sha256(url)
-		local local_path = Helpers.join_path(cache_dir, string.format("%s.%s", hash, ext))
-		if Helpers.is_regular_file(local_path) then
+		local local_path = helpers.join_path(cache_dir, string.format("%s.%s", hash, ext))
+		if helpers.is_regular_file(local_path) then
 			return local_path
 		end
 		if not pending_downloads[url] then
 			pending_downloads[url] = true
-			Helpers.download_from_url(url, {
+			helpers.download_from_url(url, {
 				outpath = local_path,
 				timeout = 30000,
-				allow_loopback_http = Helpers.allow_loopback_http,
+				allow_loopback_http = helpers.allow_loopback_http,
 			}, function(err)
 				pending_downloads[url] = nil
 				if err then
 					vim.notify("[load_image_kitty] Failed to download image: " .. tostring(err), vim.log.levels.WARN)
 					return
 				end
-				if Helpers.is_regular_file(local_path) and on_ready then
+				if helpers.is_regular_file(local_path) and on_ready then
 					vim.schedule(on_ready)
 				end
 			end)
@@ -268,8 +269,8 @@ function M.setup()
 	local function prepare_image(path)
 		local ext = path:sub(-4):lower()
 		if ext == ".png" then return path end
-		local tmp_path = Helpers.join_path(cache_dir, "converted_" .. vim.fn.sha256(path) .. ".png")
-		if not Helpers.is_regular_file(tmp_path) then
+		local tmp_path = helpers.join_path(cache_dir, "converted_" .. vim.fn.sha256(path) .. ".png")
+		if not helpers.is_regular_file(tmp_path) then
 			local magick = vim.fn.executable("magick") == 1 and "magick"
 				or (vim.fn.executable("convert") == 1 and "convert" or nil)
 			if magick then
@@ -352,7 +353,7 @@ function M.setup()
 	local function transmit(id, path, cols, rows)
 		local key = id .. ":" .. cols .. "x" .. rows
 		if transmitted[key] then return end
-		local abs_path = Helpers.resolve_path(path)
+		local abs_path = helpers.resolve_path(path)
 		local b64 = vim.base64.encode(abs_path):gsub("%-", "+"):gsub("_", "/")
 		local chunks = {}
 		for i = 1, #b64, 4096 do
@@ -393,17 +394,17 @@ function M.setup()
 						pcall(refresh, buf)
 					end)
 				else
-					target_path = Helpers.resolve_path(vim.fn.expand(local_p))
+					target_path = helpers.resolve_path(vim.fn.expand(local_p))
 				end
 			end
-			if target_path and Helpers.is_regular_file(target_path) then
+			if target_path and helpers.is_regular_file(target_path) then
 				local id = image_ids[target_path]
 				if not id then
 					id = next_id
 					next_id = next_id + 1
 					image_ids[target_path] = id
 				end
-				local hl = ensure_hl(id)
+				local hl_name = ensure_hl(id)
 				local w, h = get_image_dimensions(target_path)
 				local cols, rows
 				if w and h and w > 0 and h > 0 then
@@ -421,7 +422,7 @@ function M.setup()
 				end
 				cols, rows = math.max(1, cols), math.max(1, rows)
 				local png_path = prepare_image(target_path)
-				if png_path and Helpers.is_regular_file(png_path) then
+				if png_path and helpers.is_regular_file(png_path) then
 					transmit(id, png_path, cols, rows)
 					local virt = {}
 					for r = 0, rows - 1 do
@@ -430,7 +431,7 @@ function M.setup()
 						for c = 0, cols - 1 do
 							cells[#cells + 1] = PH .. row_d .. diacritic(c)
 						end
-						virt[#virt + 1] = { { table.concat(cells), hl } }
+						virt[#virt + 1] = { { table.concat(cells), hl_name } }
 					end
 					vim.api.nvim_buf_set_extmark(buf, ns, i - 1, 0, { end_col = #line, conceal = "" })
 					local draw_above = (i >= total_lines)

@@ -1,10 +1,8 @@
--- Functions:
---	contains, detect_libc, download_from_url, ensure_on_path, env_prepend_path, exists, extract_archive, find_c_compiler, find_in_tree, find_python, find_single_subdir, get_bin_dir, get_os, get_platform, github_asset_is_safe, github_api_get, github_find_asset, in_list, index_of, is_dir, is_executable_file, is_list, is_regular_file, is_valid_filename, is_windows_host, join_path, manual_install_guide, mkdir_p, move_tree, norm_path, normalize_arch, path_has, path_sep, pick_best_asset, print_list, print_module_functions, print_table, replace_char, resolve_path, rm_rf, split, stat, substitute, touch, verify_binary, with_job_progress
 local M = {
-	unpack = table.unpack or unpack,  ---@diagnostic disable-line: deprecated
-	jit_comp = jit,  ---@diagnostic disable-line: undefined-global
 	GITHUB_API = "https://api.github.com/",
 	GITHUB_DL = "https://github.com/",
+	unpack = table.unpack or unpack,  ---@diagnostic disable-line: deprecated
+	jit_comp = jit,  ---@diagnostic disable-line: undefined-global
 }
 
 local UTF8_PATS = {
@@ -275,6 +273,11 @@ function M.index_of(list, value)
 end
 function M.in_list(value, list)
 	return M.index_of(list, value) ~= nil
+end
+function M.get_hl(group, attr, fallback)
+	local _hl = vim.api.nvim_get_hl(0, { name = group, link = false })
+	local color = _hl[attr]
+	return color and string.format("#%06x", color) or fallback
 end
 function M.with_job_progress(title, start_fn)
 	local width = 20
@@ -1721,5 +1724,34 @@ function M.manual_install_guide(tool, plat)
 	end
 	return "Install `" .. tostring(tool) .. "` using your system package manager for " .. tostring(p.os) .. "/" .. tostring(p.arch or p.raw_arch) .. "."
 end
+local function sys_setup()
+	local os_name, arch_name, os_info = M.get_os()
+	local is_win = (os_name == "Windows")
+	local is_mac = (os_name == "Mac")
+	local is_linux = (os_name == "Linux")
+	local is_bsd = (os_name == "BSD")
+	local SYS = {
+		os = os_name,
+		arch = arch_name,
+		host_arch = os_info.host_arch,
+		ptr_bits = os_info.ptr_bits,
+		endian = os_info.endian,
+		is_win = is_win,
+		is_mac = is_mac,
+		is_linux = is_linux,
+		is_bsd = is_bsd,
+		is_wsl = os_info.is_wsl,
+		is_unix = (is_linux or is_mac or is_bsd),
+		exe_ext = is_win and ".exe" or "",
+		lib_ext = is_win and ".dll" or (is_mac and ".dylib" or ".so"),
+		path_sep = is_win and ";" or ":",
+		dir_sep = is_win and "\\" or "/",
+	}
+	return SYS
+end
+M.SYS = sys_setup()
+local BinDir = M.norm_path(vim.fn.stdpath("config") .. "/bin")
+M.mkdir_p(BinDir)
+M.BinDir = BinDir
 
 return M

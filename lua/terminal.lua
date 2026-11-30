@@ -1,4 +1,5 @@
-local Helpers = require("helpers")
+local helpers = require("helpers")
+
 local M = {
 	defaults = {
 		width = 0.8,
@@ -19,7 +20,7 @@ local M = {
 		toggle_keymap = "<Leader>ter",
 		kill_keymap = "<Leader>q",
 		terminal_mappings = true,
-		title = "Floating M",
+		title = "Floating Terminal",
 		title_pos = "center",
 	},
 	config = {},
@@ -28,10 +29,9 @@ local M = {
 	_deferred_ops = {},
 	_active_toggle_keymap = nil,
 }
-
 local is_list = vim.islist or vim.tbl_islist
 function M.sanitize_title(title)
-	local raw = (title ~= nil and title ~= "") and tostring(title) or tostring(M.config.title or "Floating M")
+	local raw = (title ~= nil and title ~= "") and tostring(title) or tostring(M.config.title or "Floating Terminal")
 	return (raw:gsub("[%z\1-\31\127]+", " "))
 end
 function M.valid_title_pos()
@@ -112,23 +112,23 @@ function M.resolve_cwd(source_buf)
 	if source_buf and vim.api.nvim_buf_is_valid(source_buf) then
 		local name = vim.api.nvim_buf_get_name(source_buf)
 		if name ~= "" and not name:match("^[a-zA-Z][a-zA-Z0-9+.-]*://") then
-			local norm = Helpers.norm_path(name)
+			local norm = helpers.norm_path(name)
 			if norm ~= "" and norm ~= "." then
-				if Helpers.is_dir(norm) then
-					return Helpers.resolve_path(vim.fn.fnamemodify(norm, ":p"))
+				if helpers.is_dir(norm) then
+					return helpers.resolve_path(vim.fn.fnamemodify(norm, ":p"))
 				end
-				local dir = Helpers.norm_path(vim.fs.dirname(norm))
-				if dir ~= "" and dir ~= "." and Helpers.is_dir(dir) then
-					return Helpers.resolve_path(vim.fn.fnamemodify(dir, ":p"))
+				local dir = helpers.norm_path(vim.fs.dirname(norm))
+				if dir ~= "" and dir ~= "." and helpers.is_dir(dir) then
+					return helpers.resolve_path(vim.fn.fnamemodify(dir, ":p"))
 				end
 			end
 		end
 	end
-	local cwd = Helpers.norm_path(vim.uv.cwd() or vim.fn.getcwd())
-	if cwd ~= "" and Helpers.is_dir(cwd) then
+	local cwd = helpers.norm_path(vim.uv.cwd() or vim.fn.getcwd())
+	if cwd ~= "" and helpers.is_dir(cwd) then
 		return cwd
 	end
-	return Helpers.norm_path(vim.uv.os_homedir() or vim.fn.expand("~"))
+	return helpers.norm_path(vim.uv.os_homedir() or vim.fn.expand("~"))
 end
 function M.resolve_shell()
 	local sh = M.config.shell
@@ -147,7 +147,7 @@ function M.resolve_shell()
 		end
 		return sh
 	end
-	if Helpers.get_os() == "Windows" then
+	if helpers.get_os() == "Windows" then
 		for _, ps in ipairs({ "pwsh", "pwsh.exe" }) do
 			if vim.fn.executable(ps) == 1 then
 				local resolved = vim.fn.exepath(ps)
@@ -425,7 +425,7 @@ function M.toggle(cmd, close_on_exit)
 	end
 	if cmd ~= nil then
 		if not M.is_valid_cmd(cmd) then
-			vim.notify("M command must be a non-empty string or list of strings", vim.log.levels.WARN)
+			vim.notify("Terminal command must be a non-empty string or list of strings", vim.log.levels.WARN)
 			return
 		end
 		local key = M.get_key()
@@ -650,16 +650,16 @@ function M.setup(opts)
 	if opts and opts.border ~= nil then
 		M.config.border = vim.deepcopy(opts.border)
 	end
-	local terminal_augroup = vim.api.nvim_create_augroup("TermOps", { clear = true })
+	local augroup = vim.api.nvim_create_augroup("TermOps", { clear = true })
 	vim.api.nvim_create_autocmd("CmdwinLeave", {
-		group = terminal_augroup,
+		group = augroup,
 		pattern = "*",
 		callback = function()
 			vim.schedule(M.flush_deferred_ops)
 		end,
 	})
 	vim.api.nvim_create_autocmd("WinEnter", {
-		group = terminal_augroup,
+		group = augroup,
 		pattern = "*",
 		callback = function()
 			if next(M.oneshot) == nil then
@@ -673,7 +673,7 @@ function M.setup(opts)
 		end,
 	})
 	vim.api.nvim_create_autocmd("WinClosed", {
-		group = terminal_augroup,
+		group = augroup,
 		pattern = "*",
 		callback = function(ev)
 			local closed_win = tonumber(ev.match)
@@ -694,14 +694,14 @@ function M.setup(opts)
 		end,
 	})
 	vim.api.nvim_create_autocmd("VimResized", {
-		group = terminal_augroup,
+		group = augroup,
 		pattern = "*",
 		callback = function()
 			M.reposition_open_windows()
 		end,
 	})
 	vim.api.nvim_create_autocmd("BufWipeout", {
-		group = terminal_augroup,
+		group = augroup,
 		pattern = "*",
 		callback = function(ev)
 			if M.registry[ev.buf] then
@@ -728,7 +728,7 @@ function M.setup(opts)
 		end,
 	})
 	vim.api.nvim_create_autocmd("VimLeavePre", {
-		group = terminal_augroup,
+		group = augroup,
 		pattern = "*",
 		callback = function()
 			M._deferred_ops = {}
