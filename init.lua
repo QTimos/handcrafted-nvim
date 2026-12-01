@@ -107,6 +107,7 @@ vim.keymap.set("n", "<Leader>pr", function()
 	if not file_preview.PREVIEW_ON and file_preview.PREVIEW_WIN and vim.api.nvim_win_is_valid(file_preview.PREVIEW_WIN) then
 		vim.api.nvim_win_close(file_preview.PREVIEW_WIN, true)
 		file_preview.PREVIEW_WIN = nil
+		file_preview.PREVIEW_ON = false
 	end
 end, helpers.get_keymap_set_opts("Toggle file preview of file under cursor"))
 

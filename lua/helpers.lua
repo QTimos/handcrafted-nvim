@@ -274,10 +274,14 @@ end
 function M.in_list(value, list)
 	return M.index_of(list, value) ~= nil
 end
-function M.get_hl(group, attr, fallback)
-	local _hl = vim.api.nvim_get_hl(0, { name = group, link = false })
-	local color = _hl[attr]
-	return color and string.format("#%06x", color) or fallback
+function M.get_hl(groups, attr, fallback)
+	for _, group in ipairs(groups) do
+		local ok, hl = pcall(vim.api.nvim_get_hl, 0, { name = group, link = false })
+		if ok and hl and hl[attr] then
+			return string.format("#%06x", hl[attr])
+		end
+	end
+	return fallback
 end
 function M.with_job_progress(title, start_fn)
 	local width = 20
@@ -1190,6 +1194,28 @@ function M.env_prepend_path(dir)
 	end
 	local d = M.norm_path(dir)
 	return { [key] = (current == "") and d or (d .. M.path_sep() .. current) }
+end
+function M.resolve_cwd(source_buf)
+	if source_buf and vim.api.nvim_buf_is_valid(source_buf) then
+		local name = vim.api.nvim_buf_get_name(source_buf)
+		if name ~= "" and not name:match("^[a-zA-Z][a-zA-Z0-9+.-]*://") then
+			local norm = M.norm_path(name)
+			if norm ~= "" and norm ~= "." then
+				if M.is_dir(norm) then
+					return M.resolve_path(vim.fn.fnamemodify(norm, ":p"))
+				end
+				local dir = M.norm_path(vim.fs.dirname(norm))
+				if dir ~= "" and dir ~= "." and M.is_dir(dir) then
+					return M.resolve_path(vim.fn.fnamemodify(dir, ":p"))
+				end
+			end
+		end
+	end
+	local cwd = M.norm_path(vim.uv.cwd() or vim.fn.getcwd())
+	if cwd ~= "" and M.is_dir(cwd) then
+		return cwd
+	end
+	return M.norm_path(vim.uv.os_homedir() or vim.fn.expand("~"))
 end
 function M.find_in_tree(dir, name, depth)
 	depth = depth or 0

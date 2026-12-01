@@ -460,21 +460,21 @@ local cached_md_inline_query = nil
 local function apply_markdown_highlights()
 	local highlight = vim.api.nvim_set_hl
 	local colors = {
-		bg = helpers.get_hl("Normal", "bg", "#0F111A"),
-		bg_alt = helpers.get_hl("CursorLine", "bg", "#171B26"),
-		bg_dark = helpers.get_hl("NormalFloat", "bg", "#0A0C14"),
-		fg = helpers.get_hl("Normal", "fg", "#C0CAF5"),
-		fg_dark = helpers.get_hl("Comment", "fg", "#A9B1D6"),
-		grey = helpers.get_hl("LineNr", "fg", "#3B4261"),
-		red = helpers.get_hl("Error", "fg", "#F7768E"),
-		green = helpers.get_hl("String", "fg", "#9ECE6A"),
-		yellow = helpers.get_hl("DiagnosticWarn", "fg", "#E0AF68"),
-		blue = helpers.get_hl("Function", "fg", "#7AA2F7"),
-		magenta = helpers.get_hl("Keyword", "fg", "#BB9AF7"),
-		cyan = helpers.get_hl("Special", "fg", "#7DCFFF"),
-		orange = helpers.get_hl("Constant", "fg", "#FFB86C"),
-		pink = helpers.get_hl("@property", "fg", "#F5C2E7"),
-		selection = helpers.get_hl("Visual", "bg", "#2A3A5A"),
+		bg = helpers.get_hl({ "Normal" }, "bg", "#0F111A"),
+		bg_alt = helpers.get_hl({ "CursorLine" }, "bg", "#171B26"),
+		bg_dark = helpers.get_hl({ "NormalFloat" }, "bg", "#0A0C14"),
+		fg = helpers.get_hl({ "Normal" }, "fg", "#C0CAF5"),
+		fg_dark = helpers.get_hl({ "Comment" }, "fg", "#A9B1D6"),
+		grey = helpers.get_hl({ "LineNr" }, "fg", "#3B4261"),
+		red = helpers.get_hl({ "Error" }, "fg", "#F7768E"),
+		green = helpers.get_hl({ "String" }, "fg", "#9ECE6A"),
+		yellow = helpers.get_hl({ "DiagnosticWarn", "WarningMsg" }, "fg", "#E0AF68"),
+		blue = helpers.get_hl({ "Function", "Directory" }, "fg", "#7AA2F7"),
+		magenta = helpers.get_hl({ "Keyword", "Statement" }, "fg", "#BB9AF7"),
+		cyan = helpers.get_hl({ "@string.special", "DiagnosticInfo", "Special" }, "fg", "#7DCFFF"),
+		orange = helpers.get_hl({ "Number", "@constant", "Constant" }, "fg", "#FFB86C"),
+		pink = helpers.get_hl({ "@parameter", "@field", "Identifier" }, "fg", "#F5C2E7"),
+		selection = helpers.get_hl({ "Visual" }, "bg", "#2A3A5A"),
 	}
 	highlight(0, "@markup.heading.1", { fg = colors.red, bold = true })
 	highlight(0, "@markup.heading.2", { fg = colors.magenta, bold = true })

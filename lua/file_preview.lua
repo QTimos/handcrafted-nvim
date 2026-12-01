@@ -48,7 +48,7 @@ function M.preview()
 		if helpers.is_dir(filename) then
 			return
 		end
-		if filename ~= nil and string.sub(filename, -1) ~= '/' and vim.fn.filereadable(filename) and filetype == "netrw" then
+		if filename ~= nil and vim.fn.filereadable(filename) and (filetype == "netrw" or filetype == "filetree") then
 			local buf = vim.api.nvim_create_buf(false, true)
 			local file_type = vim.filetype.match({ filename = filename })
 			local content = vim.fn.readfile(filename)
@@ -75,7 +75,7 @@ function M.setup()
 		pattern = "*",
 		callback = function ()
 			local file_type = vim.bo.filetype
-			if file_type ~= "netrw" then
+			if file_type ~= "filetree" and file_type ~= "netrw" then
 				if M.PREVIEW_ON then
 					vim.api.nvim_win_close(M.PREVIEW_WIN, true)
 					M.PREVIEW_WIN = nil

@@ -9,11 +9,13 @@ A zero-plugin, modular Neovim configuration built from scratch in Lua (\~7,600+ 
 ├── init.lua                 # Entry point: initializes SYS, BinDir, modules, and global keymaps
 ├── bin/                     # External helper binaries (e.g., magick)
 ├── colors/                  # Optional drop-in colorscheme files (*.lua / *.vim)
+├── tests/                   # Test suite for the configuration's Lua modules
 └── lua/
     ├── helpers.lua          # Cross-platform filesystem, path, and keymap option utilities
-    ├── vim_globals_and_options.lua # Core Neovim globals, options, and defaults
+    ├── options.lua          # Core Neovim globals, options, and defaults
     ├── terminal.lua         # Integrated/floating terminal & man/pydoc lookup integration
-    ├── file_tree.lua        # Custom netrw-based file explorer workflow
+    ├── file_tree.lua        # Custom tree-style file explorer, built from scratch (no netrw)
+    ├── netrw_file_tree.lua  # Netrw-based file explorer configuration and keymaps
     ├── file_preview.lua     # Toggleable file preview window for the file under cursor
     ├── file_skeletons.lua   # Filetype-specific skeleton insertion
     ├── ft_header.lua        # 42-style header insertion and updates
@@ -66,7 +68,7 @@ While this configuration requires **zero Neovim plugins**, the following system 
 
 | Mode | Keymap | Action |
 | :--- | :--- | :--- |
-| `n` | `<Leader>ft` | Open custom file tree |
+| `n` | `<Leader>ft` | Open custom tree-style file explorer |
 | `n` | `<Leader>bf` | Open `netrw` file explorer with banner |
 | `n` | `<Leader>pr` | Toggle file preview window for file under cursor |
 | `n` | `<Leader>n` | Next file in arglist (`:next`) |
@@ -108,7 +110,7 @@ While this configuration requires **zero Neovim plugins**, the following system 
 
 Because every feature is isolated into standalone Lua modules with zero external framework lock-in, you can freely customize, disable, or extend any part of the setup:
 
-* **Tweaking Options & Globals**: Edit `lua/vim_globals_and_options.lua` to adjust indentation, tab widths, line numbers, leader keys, or any native `vim.opt` / `vim.g` settings.
+* **Tweaking Options & Globals**: Edit `lua/options.lua` to adjust indentation, tab widths, line numbers, leader keys, or any native `vim.opt` / `vim.g` settings.
 * **Swapping or Adding Colorschemes**:
   * **Built-in Theme**: Customize palette definitions directly in `lua/midnight_nexus.lua`.
   * **Custom or Online Colorschemes**: Drop any standalone `.lua` or `.vim` colorscheme file into `~/.config/nvim/colors/` (or add a Lua theme module under `lua/`), then replace `midnight_nexus.color_scheme()` in `init.lua` with `vim.cmd.colorscheme("your_theme")` or your custom module's setup call.

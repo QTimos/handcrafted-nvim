@@ -108,28 +108,6 @@ function M.get_key()
 	end
 	return cur
 end
-function M.resolve_cwd(source_buf)
-	if source_buf and vim.api.nvim_buf_is_valid(source_buf) then
-		local name = vim.api.nvim_buf_get_name(source_buf)
-		if name ~= "" and not name:match("^[a-zA-Z][a-zA-Z0-9+.-]*://") then
-			local norm = helpers.norm_path(name)
-			if norm ~= "" and norm ~= "." then
-				if helpers.is_dir(norm) then
-					return helpers.resolve_path(vim.fn.fnamemodify(norm, ":p"))
-				end
-				local dir = helpers.norm_path(vim.fs.dirname(norm))
-				if dir ~= "" and dir ~= "." and helpers.is_dir(dir) then
-					return helpers.resolve_path(vim.fn.fnamemodify(dir, ":p"))
-				end
-			end
-		end
-	end
-	local cwd = helpers.norm_path(vim.uv.cwd() or vim.fn.getcwd())
-	if cwd ~= "" and helpers.is_dir(cwd) then
-		return cwd
-	end
-	return helpers.norm_path(vim.uv.os_homedir() or vim.fn.expand("~"))
-end
 function M.resolve_shell()
 	local sh = M.config.shell
 	if type(sh) == "function" then
@@ -431,7 +409,7 @@ function M.toggle(cmd, close_on_exit)
 		local key = M.get_key()
 		M.close_all_floats()
 		local prev_win = M.get_restore_win()
-		local cwd = M.resolve_cwd(key)
+		local cwd = helpers.resolve_cwd(key)
 		local buf = vim.api.nvim_create_buf(false, true)
 		vim.bo[buf].buflisted = false
 		vim.b[buf].source_buf = key
@@ -540,7 +518,7 @@ function M.toggle(cmd, close_on_exit)
 	if entry then
 		M.kill_by_key(key, false, false)
 	end
-	local cwd = M.resolve_cwd(key)
+	local cwd = helpers.resolve_cwd(key)
 	local buf = vim.api.nvim_create_buf(false, true)
 	vim.bo[buf].buflisted = false
 	vim.b[buf].source_buf = key

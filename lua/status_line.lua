@@ -12,15 +12,22 @@ function M.status_line_render(flag)
 		exten = "\u{f1c9} ",
 		default = "\u{f0dc} ",
 	}
+	local ft = vim.bo[0].filetype
 	if flag == 2 then
 		local name = vim.fn.expand("%:t")
 		local focused = vim.g.statusline_winid == vim.api.nvim_get_current_win()
 		if not focused then
 			return "  "..name
 	end
-		local netrw_line = string.format("%%#%s# 󰙅 Netrw %%*", "MyStlReplace")
+		local n = "Unknown"
+		if ft == "netrw" then
+			n = "Netrw"
+		elseif ft == "filetree" then
+			n = "FileTree"
+		end
+		local netrw_line = string.format("%%#%s# 󰙅 " .. n .. " %%*", "MyStlReplace")
 		local prompt = string.format("%%#%s# Sorted by:%%*", "MyNetrwSort")
-		local current_sort = vim.g.netrw_sort_by
+		local current_sort = vim.g.file_tree_sort_by or vim.g.netrw_sort_by
 		local sort = string.format("%%#%s# "..current_sort.." %s %%*", "MyStlVisual", sort_modes[current_sort])
 		return table.concat({
 			netrw_line,
@@ -78,21 +85,21 @@ end
 function M.setup()
 	local function setup_colors()
 		local colors = {
-			bg = helpers.get_hl("Normal", "bg", "#0F111A"),
-			bg_alt = helpers.get_hl("CursorLine", "bg", "#171B26"),
-			bg_dark = helpers.get_hl("NormalFloat", "bg", "#0A0C14"),
-			fg = helpers.get_hl("Normal", "fg", "#C0CAF5"),
-			fg_dark = helpers.get_hl("Comment", "fg", "#A9B1D6"),
-			grey = helpers.get_hl("LineNr", "fg", "#3B4261"),
-			red = helpers.get_hl("Error", "fg", "#F7768E"),
-			green = helpers.get_hl("String", "fg", "#9ECE6A"),
-			yellow = helpers.get_hl("DiagnosticWarn", "fg", "#E0AF68"),
-			blue = helpers.get_hl("Function", "fg", "#7AA2F7"),
-			magenta = helpers.get_hl("Keyword", "fg", "#BB9AF7"),
-			cyan = helpers.get_hl("Special", "fg", "#7DCFFF"),
-			orange = helpers.get_hl("Constant", "fg", "#FFB86C"),
-			pink = helpers.get_hl("@property", "fg", "#F5C2E7"),
-			selection = helpers.get_hl("Visual", "bg", "#2A3A5A"),
+			bg = helpers.get_hl({ "Normal" }, "bg", "#0F111A"),
+			bg_alt = helpers.get_hl({ "CursorLine" }, "bg", "#171B26"),
+			bg_dark = helpers.get_hl({ "NormalFloat" }, "bg", "#0A0C14"),
+			fg = helpers.get_hl({ "Normal" }, "fg", "#C0CAF5"),
+			fg_dark = helpers.get_hl({ "Comment" }, "fg", "#A9B1D6"),
+			grey = helpers.get_hl({ "LineNr" }, "fg", "#3B4261"),
+			red = helpers.get_hl({ "Error" }, "fg", "#F7768E"),
+			green = helpers.get_hl({ "String" }, "fg", "#9ECE6A"),
+			yellow = helpers.get_hl({ "DiagnosticWarn", "WarningMsg" }, "fg", "#E0AF68"),
+			blue = helpers.get_hl({ "Function", "Directory" }, "fg", "#7AA2F7"),
+			magenta = helpers.get_hl({ "Keyword", "Statement" }, "fg", "#BB9AF7"),
+			cyan = helpers.get_hl({ "@string.special", "DiagnosticInfo", "Special" }, "fg", "#7DCFFF"),
+			orange = helpers.get_hl({ "Number", "@constant", "Constant" }, "fg", "#FFB86C"),
+			pink = helpers.get_hl({ "@parameter", "@field", "Identifier" }, "fg", "#F5C2E7"),
+			selection = helpers.get_hl({ "Visual" }, "bg", "#2A3A5A"),
 		}
 		M.highlight(0, "MyStlNormal", { bg = colors.cyan, fg = colors.bg, bold = true })
 		M.highlight(0, "MyStlInsert", { bg = colors.yellow, fg = colors.bg, italic = true, bold = true })
@@ -114,7 +121,7 @@ function M.setup()
 		callback = function()
 			local file_type = vim.bo[0].filetype
 			_G.StatusLineRender = M.status_line_render
-			if file_type == "netrw" then
+			if file_type == "filetree" or file_type == "netrw" then
 				vim.o.statusline = "%!v:lua.StatusLineRender(2)"
 			else
 				vim.o.statusline = "%!v:lua.StatusLineRender(1)"

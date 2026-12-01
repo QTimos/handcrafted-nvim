@@ -1,3 +1,5 @@
+local helpers = require("helpers")
+
 local M = {
 	highlight = vim.api.nvim_set_hl,
 	colors = {
@@ -25,24 +27,6 @@ function M.color_scheme()
 	end
 	vim.o.termguicolors = true
 	vim.g.colors_name = "midnightnexus"
-
-	-- Terminal
-	vim.g.terminal_color_0 = M.colors.bg
-	vim.g.terminal_color_1 = M.colors.red
-	vim.g.terminal_color_2 = M.colors.green
-	vim.g.terminal_color_3 = M.colors.yellow
-	vim.g.terminal_color_4 = M.colors.blue
-	vim.g.terminal_color_5 = M.colors.magenta
-	vim.g.terminal_color_6 = M.colors.cyan
-	vim.g.terminal_color_7 = M.colors.fg
-	vim.g.terminal_color_8 = M.colors.grey
-	vim.g.terminal_color_9 = M.colors.red
-	vim.g.terminal_color_10 = M.colors.green
-	vim.g.terminal_color_11 = M.colors.yellow
-	vim.g.terminal_color_12 = M.colors.blue
-	vim.g.terminal_color_13 = M.colors.magenta
-	vim.g.terminal_color_14 = M.colors.cyan
-	vim.g.terminal_color_15 = M.colors.fg
 
 	-- Base
 	M.highlight(0, "Normal",       { fg = M.colors.fg, bg = M.colors.bg })
@@ -297,6 +281,63 @@ function M.color_scheme()
 	M.highlight(0, "netrwExe", { fg = M.colors.red })
 	M.highlight(0, "netrwSymLink", { fg = M.colors.magenta, italic = true })
 	M.highlight(0, "netrwClassify", { fg = M.colors.grey })
+
+	local function set_terminal_colors()
+		local colors = {
+			bg = helpers.get_hl({ "Normal" }, "bg", "#0F111A"),
+			bg_alt = helpers.get_hl({ "CursorLine" }, "bg", "#171B26"),
+			bg_dark = helpers.get_hl({ "NormalFloat" }, "bg", "#0A0C14"),
+			fg = helpers.get_hl({ "Normal" }, "fg", "#C0CAF5"),
+			fg_dark = helpers.get_hl({ "Comment" }, "fg", "#A9B1D6"),
+			grey = helpers.get_hl({ "LineNr" }, "fg", "#3B4261"),
+			red = helpers.get_hl({ "Error" }, "fg", "#F7768E"),
+			green = helpers.get_hl({ "String" }, "fg", "#9ECE6A"),
+			yellow = helpers.get_hl({ "DiagnosticWarn", "WarningMsg" }, "fg", "#E0AF68"),
+			blue = helpers.get_hl({ "Function", "Directory" }, "fg", "#7AA2F7"),
+			magenta = helpers.get_hl({ "Keyword", "Statement" }, "fg", "#BB9AF7"),
+			cyan = helpers.get_hl({ "@string.special", "DiagnosticInfo", "Special" }, "fg", "#7DCFFF"),
+			orange = helpers.get_hl({ "Number", "@constant", "Constant" }, "fg", "#FFB86C"),
+			pink = helpers.get_hl({ "@parameter", "@field", "Identifier" }, "fg", "#F5C2E7"),
+			selection = helpers.get_hl({ "Visual" }, "bg", "#2A3A5A"),
+		}
+		-- Terminal
+		vim.g.terminal_color_0 = colors.bg
+		vim.g.terminal_color_1 = colors.red
+		vim.g.terminal_color_2 = colors.green
+		vim.g.terminal_color_3 = colors.yellow
+		vim.g.terminal_color_4 = colors.blue
+		vim.g.terminal_color_5 = colors.magenta
+		vim.g.terminal_color_6 = colors.cyan
+		vim.g.terminal_color_7 = colors.fg
+		vim.g.terminal_color_8 = colors.grey
+		vim.g.terminal_color_9 = colors.red
+		vim.g.terminal_color_10 = colors.green
+		vim.g.terminal_color_11 = colors.yellow
+		vim.g.terminal_color_12 = colors.blue
+		vim.g.terminal_color_13 = colors.magenta
+		vim.g.terminal_color_14 = colors.cyan
+		vim.g.terminal_color_15 = colors.fg
+	end
+
+	local terminal_highlights_augroup = vim.api.nvim_create_augroup("TemHighlights", { clear = true })
+	vim.api.nvim_create_autocmd("ColorScheme", {
+		group = terminal_highlights_augroup,
+		callback =function ()
+			set_terminal_colors()
+		end
+	})
+	vim.api.nvim_create_autocmd("BufEnter", {
+		group = terminal_highlights_augroup,
+		pattern = "*",
+		callback =function ()
+			local filetype = vim.bo[0].filetype
+			if filetype == "term" then
+				set_terminal_colors()
+			end
+		end
+	})
+	set_terminal_colors()
+
 	vim.api.nvim_exec_autocmds("ColorScheme", {
 		modeline = false
 	})
