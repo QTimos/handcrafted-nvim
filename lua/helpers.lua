@@ -784,7 +784,33 @@ function M.download_from_url(url, opts, cb)
 	end
 	local function looks_like_error_page(head)
 		local lower = vim.trim(head):lower()
-		return lower:sub(1, 1) == "<" or lower:find("^<!doctype") ~= nil or lower:find("^<html") ~= nil
+		local is_html = lower:find("^<!doctype%s+html") ~= nil or lower:find("^<html") ~= nil
+		if not is_html then
+			return false
+		end
+		local title = lower:match("<title[^>]*>(.-)</title>") or ""
+		local h1 = lower:match("<h1[^>]*>(.-)</h1>") or ""
+		local header_text = title .. " " .. h1
+		local error_patterns = {
+			"400%s+bad%s+request",
+			"401%s+unauthorized",
+			"403%s+forbidden",
+			"404%s+not%s+found",
+			"405%s+method%s+not%s+allowed",
+			"408%s+request%s+timeout",
+			"429%s+too%s+many%s+requests",
+			"500%s+internal%s+server%s+error",
+			"502%s+bad%s+gateway",
+			"503%s+service%s+unavailable",
+			"504%s+gateway%s+timeout",
+			"attention%s+required!%s*|%s*cloudflare",
+		}
+		for _, pattern in ipairs(error_patterns) do
+			if header_text:find(pattern) then
+				return true
+			end
+		end
+		return false
 	end
 	local function validate_payload(full_data_or_nil, path)
 		local data = full_data_or_nil
